@@ -1,0 +1,18 @@
+{
+  "carrier": "K+",
+  "clock": "11:20",
+  "date": "11월 24일 화요일",
+  "battery": "95%",
+  "myNumber": "010-0000-0000",
+  "apps": ["phone", "message", "internet", "gallery"],
+  "conversations": [
+    {
+      "title": "동료",
+      "group": false,
+      "messages": [
+        {"date":"2026-11-24","time":"21:04","sender":"동료","sent":false,"text":"도착하면 문자 줘."},
+        {"date":"2026-11-24","time":"21:07","sender":"나","sent":true,"text":"지금 도착했어."}
+      ]
+    }
+  ]
+}
