@@ -1,4 +1,5 @@
-using System.Collections;
+﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -7,13 +8,19 @@ public partial class MailApp
 {
     const string September28 = "9월 28일 일요일";
     const string September29 = "9월 29일 월요일";
+    const string BankContact = "새온은행";
 
     static readonly (string name, (string text, string date)[] incoming, string reply)[] Conversations =
     {
         ("김주현 조교", new[] { ("말씀하셨던 부분은 정리해서 모레까지 메일로 보내드리면 될까요?", September29) }, "네, 그렇게 하세요."),
         ("학과 사무실", new[] { ("오늘 업무시간이 끝나서 문의하신 내용은 확인 후 내일 오전에 답변드리겠습니다.", September29) }, "알겠습니다."),
         ("윤서하 학생", new[] { ("교수님 계속 답장이 없으시네요", September28), ("정말 너무하신거 아닌가요?", null), ("전화 주세요.", September29) }, null),
-        ("별빛 출판사", new[] { ("안녕하세요. 메일 확인 부탁드립니다~", September28) }, null)
+        ("별빛 출판사", new[] { ("안녕하세요. 메일 확인 부탁드립니다~", September28) }, null),
+        (BankContact, new[]
+        {
+            ("한지석 고객님, 한도윤님의 대출금 3,500,000원을 대신 납부하셨습니다. 해당 대출은 정상적으로 해지되었습니다.", "2026년 6월 30일"),
+            ("한지석 고객님, 한도윤님의 대출금 8,000,000원을 대신 납부하셨습니다. 해당 대출은 정상적으로 해지되었습니다.", "2026년 8월 10일")
+        }, null)
     };
 
     RectTransform messengerWindow, messengerOffline, messengerChat;
@@ -39,9 +46,11 @@ public partial class MailApp
         var drag = bar.gameObject.AddComponent<EventTrigger>();
         AddTrigger(drag, EventTriggerType.Drag, eventData => DragMessenger((PointerEventData)eventData));
         Icon(bar, MailIcons.ChatIconAt(32), 23f, titleHeight * 0.5f, 24f).color = Color.white;
-        Label(bar, "Title", "교내 메신저 v1.0", 21, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold, 42f, 0f, 500f, titleHeight);
+        Label(bar, "Title", "메신저 v1.0", 21, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold, 42f, 0f, 500f, titleHeight);
         var close = CaptionButton(bar, width - 44f, 5f, 32f, 27f, () => SetMessengerOpen(false));
-        Icon(close, MailIcons.CloseX, 16f, 13.5f, 18f);
+        // 메인 창 닫기 버튼과 같은 방식(막대 두 개)으로 직접 그려서 또렷하게
+        Bar(close, 15f, 12.5f, 19f, 3f, 45f);
+        Bar(close, 15f, 12.5f, 19f, 3f, -45f);
 
         MessengerTool("MessengerChats", MailIcons.ChatIconAt(32), 13f, () => SelectConversation(selectedConversation));
         MessengerTool("MessengerContacts", MailIcons.Contacts, 66f, null);
@@ -50,13 +59,13 @@ public partial class MailApp
         var network = MakeButton(messengerWindow, "", width - 181f, 48f, 168f, 35f, ToggleWifiPopup, 18);
         network.gameObject.name = "MessengerNetwork";
         messengerStatusDot = Icon(network.transform, MailIcons.FilledCircle, 17f, 17.5f, 12f);
-        messengerStatus = Label(network.transform, "NetworkStatus", "", 17, TextDark, TextAnchor.MiddleLeft, FontStyle.Normal, 31f, 0f, 134f, 35f);
+        messengerStatus = Label(network.transform, "NetworkStatus", "", 18, TextDark, TextAnchor.MiddleLeft, FontStyle.Normal, 31f, 0f, 134f, 35f);
 
         const float panelY = 91f, panelH = height - panelY - 11f, sideWidth = 194f, detailX = 213f, detailWidth = width - detailX - 11f;
         var side = Rect(messengerWindow, "Conversations", 11f, panelY, sideWidth, panelH);
         side.gameObject.AddComponent<Image>().color = SideBg;
         Outline(side.gameObject, Border, 1f);
-        Label(side, "Title", "대화 목록", 19, TextDark, TextAnchor.MiddleLeft, FontStyle.Bold, 12f, 0f, sideWidth - 24f, 41f);
+        Label(side, "Title", "대화 목록", 21, TextDark, TextAnchor.MiddleLeft, FontStyle.Bold, 12f, 0f, sideWidth - 24f, 41f);
         Line(side, 0f, 40f, sideWidth, 1f, Border);
 
         conversationButtons = new Button[Conversations.Length];
@@ -70,7 +79,7 @@ public partial class MailApp
             button.transition = Selectable.Transition.None;
             conversationButtons[i] = button;
             Icon(button.transform, MailIcons.Contacts, 20f, 24f, 23f).color = TextGray;
-            conversationLabels[i] = Label(button.transform, "Name", Conversations[i].name, 18, TextDark, TextAnchor.MiddleLeft, FontStyle.Bold, 38f, 0f, sideWidth - 44f, 48f);
+            conversationLabels[i] = Label(button.transform, "Name", Conversations[i].name, 20, TextDark, TextAnchor.MiddleLeft, FontStyle.Bold, 38f, 0f, sideWidth - 44f, 48f);
         }
 
         messengerOffline = Rect(messengerWindow, "MessengerOffline", detailX, panelY, detailWidth, panelH);
@@ -86,27 +95,35 @@ public partial class MailApp
         Outline(messengerChat.gameObject, Border, 1f);
         var header = Rect(messengerChat, "ChatHeader", 1f, 1f, detailWidth - 2f, 41f);
         header.gameObject.AddComponent<Image>().color = HeaderBg;
-        messengerTitle = Label(header, "Contact", "", 20, TextDark, TextAnchor.MiddleLeft, FontStyle.Bold, 13f, 0f, detailWidth - 26f, 41f);
+        messengerTitle = Label(header, "Contact", "", 22, TextDark, TextAnchor.MiddleLeft, FontStyle.Bold, 13f, 0f, detailWidth - 26f, 41f);
         var history = MakeButton(messengerChat, "이전 대화 불러오기", (detailWidth - 214f) * 0.5f, 53f, 214f, 34f,
             ShowHistoryError, 17);
         history.gameObject.name = "LoadPreviousMessages";
-        historyError = Label(messengerChat, "HistoryError", "이전 대화 목록을 불러올 수 없습니다.", 16, TextGray, TextAnchor.MiddleCenter, FontStyle.Normal, 12f, 89f, detailWidth - 24f, 28f);
+        historyError = Label(messengerChat, "HistoryError", "이전 대화 목록을 불러올 수 없습니다.", 18, TextGray, TextAnchor.MiddleCenter, FontStyle.Normal, 12f, 89f, detailWidth - 24f, 28f);
 
         for (int i = 0; i < Conversations.Length; i++)
         {
             var conversation = Conversations[i];
             var pane = Rect(messengerChat, "Chat" + i, 0f, 121f, detailWidth, panelH - 172f);
             conversationPanes[i] = pane;
+            bool isBank = conversation.name == BankContact;
+            RectTransform messages = pane;
+            if (isBank)
+                ScrollArea(pane, 0f, 0f, detailWidth, pane.rect.height, out messages, autoHide: true);
             float y = 12f;
             foreach (var message in conversation.incoming)
             {
                 if (message.date != null)
                 {
-                    BuildChatDate(pane, detailWidth, y, message.date);
+                    BuildChatDate(messages, detailWidth, y, message.date);
                     y += 32f;
                 }
-                y += BuildChatBubble(pane, detailWidth, y, message.text, false);
+                y += isBank
+                    ? BuildBankNotice(messages, detailWidth, y, message.text)
+                    : BuildChatBubble(messages, detailWidth, y, message.text, false);
             }
+            if (isBank)
+                messages.sizeDelta = new Vector2(0f, y);
             if (conversation.reply != null)
                 BuildChatBubble(pane, detailWidth, y, conversation.reply, true);
         }
@@ -116,7 +133,7 @@ public partial class MailApp
         var input = Rect(composer, "Input", 10f, 7f, detailWidth - 104f, 34f);
         input.gameObject.AddComponent<Image>().color = Color.white;
         Outline(input.gameObject, Border, 1f);
-        Label(input, "Placeholder", "메시지 입력", 16, TextGray, TextAnchor.MiddleLeft, FontStyle.Normal, 10f, 0f, detailWidth - 124f, 34f);
+        Label(input, "Placeholder", "메시지 입력", 18, TextGray, TextAnchor.MiddleLeft, FontStyle.Normal, 10f, 0f, detailWidth - 124f, 34f);
         MakeButton(composer, "전송", detailWidth - 86f, 7f, 74f, 34f, () => { }, 17).interactable = false;
         messengerWindow.gameObject.SetActive(false);
     }
@@ -149,12 +166,73 @@ public partial class MailApp
 
     void BuildChatDate(RectTransform pane, float paneWidth, float y, string date)
     {
-        const float labelWidth = 154f, padding = 16f;
+        const float padding = 16f;
+        float labelWidth = date.StartsWith("2026년") ? 180f : 154f;
         float lineWidth = (paneWidth - labelWidth) * 0.5f - padding;
         Line(pane, padding, y + 12f, lineWidth, 1f, LineGray);
         Line(pane, paneWidth - padding - lineWidth, y + 12f, lineWidth, 1f, LineGray);
-        Label(pane, "DateSeparator", date, 16, TextGray, TextAnchor.MiddleCenter, FontStyle.Normal,
+        Label(pane, "DateSeparator", date, 18, TextGray, TextAnchor.MiddleCenter, FontStyle.Normal,
             (paneWidth - labelWidth) * 0.5f, y, labelWidth, 25f);
+    }
+
+    readonly List<RectTransform> noticeInteriors = new List<RectTransform>();
+
+    void FitNoticeBorder(RectTransform interior)
+    {
+        float b = 1f / Mathf.Max(0.05f, UiScale);   // 화면 픽셀 정확히 1칸
+        interior.offsetMin = new Vector2(b, b);
+        interior.offsetMax = new Vector2(-b, -b);
+    }
+
+    void FitAllNoticeBorders()
+    {
+        noticeInteriors.RemoveAll(x => x == null);
+        foreach (var i in noticeInteriors) FitNoticeBorder(i);
+    }
+
+    float BuildBankNotice(RectTransform pane, float paneWidth, float y, string message)
+    {
+        const float inset = 18f, bandHeight = 29f;
+        float width = paneWidth - 64f;
+        float textWidth = width - 2f * inset;
+        var card = Rect(pane, "BankNotice", 24f, y, width, 110f);
+        var border = card.gameObject.AddComponent<Image>();
+        border.sprite = MailIcons.BubbleBody;
+        border.type = Image.Type.Sliced;
+        border.color = new Color32(111, 124, 142, 255);
+
+        var interior = Rect(card, "NoticeInterior", 1f, 1f, width - 2f, 108f);
+        var fill = interior.gameObject.AddComponent<Image>();
+        fill.sprite = MailIcons.BubbleBody;
+        fill.type = Image.Type.Sliced;
+        fill.color = Color.white;
+        // 카드 안쪽 전체를 파란색(카드와 똑같은 둥근 모양)으로 칠하고, 띠 아래부터는 흰색으로 덮음
+        // → 파란 띠의 위쪽 모서리가 카드 모서리와 완전히 같은 모양이 됨
+        fill.color = new Color32(191, 207, 226, 255);
+        var whiteBody = Rect(interior, "NoticeWhite", 0f, bandHeight, width - 2f, 80f);
+        whiteBody.anchorMin = new Vector2(0f, 0f); whiteBody.anchorMax = new Vector2(1f, 1f);
+        whiteBody.offsetMin = Vector2.zero; whiteBody.offsetMax = new Vector2(0f, -bandHeight);
+        var wb = whiteBody.gameObject.AddComponent<Image>();
+        wb.sprite = MailIcons.BubbleBody; wb.type = Image.Type.Sliced; wb.color = Color.white;
+        var whiteTop = Rect(interior, "NoticeWhiteTop", 0f, bandHeight, width - 2f, 12f);
+        whiteTop.gameObject.AddComponent<Image>().color = Color.white;
+        var band = Rect(interior, "NoticeBand", 0f, 0f, width - 2f, bandHeight);
+        Label(band, "NoticeLabel", "알림 도착", 19, Navy, TextAnchor.MiddleLeft,
+            FontStyle.Bold, inset - 1f, 0f, textWidth, bandHeight);
+        Label(interior, "NoticeTitle", "대출금 상환 안내", 20, TextDark, TextAnchor.MiddleLeft,
+            FontStyle.Bold, inset - 1f, 34f, textWidth, 24f);
+        var body = Label(interior, "NoticeBody", message, 18, TextDark, TextAnchor.UpperLeft,
+            FontStyle.Normal, inset - 1f, 62f, textWidth, 84f);
+        float bodyHeight = Mathf.Ceil(body.preferredHeight) + 4f;
+        body.rectTransform.sizeDelta = new Vector2(textWidth, bodyHeight);
+        float height = 62f + bodyHeight + 10f;
+        card.sizeDelta = new Vector2(width, height);
+        interior.sizeDelta = new Vector2(width - 2f, height - 2f);
+        // 안쪽을 카드에 꽉 차게 늘리고, 테두리 두께는 '화면 픽셀 1칸'으로 (스크롤해도 선이 안 사라짐)
+        interior.anchorMin = Vector2.zero; interior.anchorMax = Vector2.one;
+        noticeInteriors.Add(interior);
+        FitNoticeBorder(interior);
+        return height + 12f;
     }
 
     float BuildChatBubble(RectTransform pane, float paneWidth, float y, string message, bool outgoing)
@@ -167,7 +245,7 @@ public partial class MailApp
         body.sprite = MailIcons.BubbleBody;
         body.type = Image.Type.Sliced;
         body.color = fill;
-        var text = Label(bubble, "Message", message, 18, TextDark, TextAnchor.MiddleLeft, FontStyle.Normal, 12f, 0f, maxWidth - 24f, 42f);
+        var text = Label(bubble, "Message", message, 21, TextDark, TextAnchor.MiddleLeft, FontStyle.Normal, 12f, 0f, maxWidth - 24f, 42f);
         float width = Mathf.Clamp(Mathf.Ceil(text.preferredWidth) + 27f, 64f, maxWidth);
         float x = outgoing ? paneWidth - width - 25f : 25f;
         bubble.anchoredPosition = new Vector2(x, -y);

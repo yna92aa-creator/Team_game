@@ -12,7 +12,7 @@ public class TapInteractor : MonoBehaviour
     [Tooltip("손이 닿는 거리(m). 이보다 멀면 반응하지 않습니다")]
     [SerializeField] float reach = 2.5f;
     [SerializeField] LayerMask layers = ~0;
-    const float DistantTapReach = 5f;
+    const float DistantTapReach = 100f;   // 멀리서도 눌리는 물건(CCTV 등)은 보이기만 하면 반응
 
     void OnEnable() => TapInput.Tapped += OnTap;
     void OnDisable() => TapInput.Tapped -= OnTap;
@@ -21,6 +21,7 @@ public class TapInteractor : MonoBehaviour
     {
         // 게시판 등을 확대해서 보고 있을 때는 화면 아무 곳이나 탭하면 원래대로
         if (InspectTarget.Active != null) { InspectTarget.ExitActive(); return; }
+        if (CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;   // 보고서·대화 중에는 뒤쪽 물건 안 눌림
 
         var cam = viewCamera != null ? viewCamera : Camera.main;
         if (cam == null) return;

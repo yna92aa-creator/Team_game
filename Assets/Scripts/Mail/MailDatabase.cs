@@ -22,6 +22,8 @@ public class MailItem
     public bool important;
     [Tooltip("첨부파일 표시")]
     public bool hasAttachment;
+    public string attachmentName;
+    public Texture2D attachmentPreview;
     [Tooltip("처음에 안 읽은 상태로 시작 (굵은 글씨)")]
     public bool unread;
 }
@@ -42,7 +44,7 @@ public class MailDatabase : ScriptableObject
     /// <summary>받은 메일함 / 중요 메일함의 별빛출판사 메일 본문</summary>
     public const string StarlightBody =
         "안녕하세요. 별빛출판사 계약 담당자입니다.\n\n" +
-        "답장에 말씀드린 계약 관련 서류 중,\n" +
+        "이전에 말씀드린 계약 관련 서류 중,\n" +
         "추가적으로 확인 및 서명이 필요한 부분이 있어 안내드립니다.\n" +
         "가능하시다면 내일(9월 29일) 저희와 직접 뵙고 서류에 날인 및 수정을 진행하고자 합니다.\n\n" +
         "편하신 시간대를 알려주시면 일정 조율 후 다시 연락드리겠습니다.\n" +
@@ -76,7 +78,9 @@ public class MailDatabase : ScriptableObject
         mails.Add(new MailItem {
             folder = MailFolder.Inbox, listName = "이선호 변호사", personName = "이선호 변호사", personAddress = "shlee@leelaw.co.kr",
             date = "2026-09-15 16:32", subject = "유언장 공증 완료 안내", important = true,
-            body = "안녕하세요, 한지석 교수님.\n이선호 법률사무소 이선호 변호사입니다.\n\n요청하신 유언장 공증 절차가 완료되었음을 알려드립니다.\n공증된 유언장 원본은 저희 사무소에서 안전하게 보관하고 있으며,\n사본이 필요하시면 언제든 말씀해 주십시오.\n\n추가로 궁금하신 사항이 있으시면 연락 부탁드립니다.\n\n감사합니다.\n이선호 드림"
+            body = "안녕하세요, 한지석 교수님.\n이선호 변호사입니다.\n\n요청하신 유언장 공증 절차가 완료되었습니다.\n공증된 유언장 원본은 저희 사무소에서 보관하고 있습니다.\n확인하실 수 있도록 공증된 유언장 사본을 첨부해 드립니다.\n\n이선호 드림",
+            hasAttachment = true, attachmentName = "유언장_사본.PDF",
+            attachmentPreview = Resources.Load<Texture2D>("WillAttachmentPreview")
         });
         mails.Add(new MailItem {
             folder = MailFolder.Inbox, listName = "대한대학교 도서관", personName = "대한대학교 도서관", personAddress = "library@daehan.ac.kr",

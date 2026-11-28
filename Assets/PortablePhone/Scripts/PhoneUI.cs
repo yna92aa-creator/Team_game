@@ -13,7 +13,7 @@ namespace PortablePhone
 // 흐름: 잠금 화면 → (아무 데나 클릭) 홈 화면 → 메시지 → 대화
 //       홈 화면 → 인터넷 (포털 첫 화면) → 방문 기록 → 저장된 기사 (내용이 PhoneContent.browser 에 있을 때만)
 // 휴대폰 옆에 떠 있는 돋보기 버튼 → 확대 모드 (정해진 배율, 좌우 고정, 드래그·휠로 위아래만, 돋보기/Esc 로 끝)
-public class PhoneUI : MonoBehaviour
+public partial class PhoneUI : MonoBehaviour
 {
     public static PhoneUI Instance { get; private set; }
     public static bool IsOpen { get; private set; }
@@ -127,7 +127,7 @@ public class PhoneUI : MonoBehaviour
     }
 
     // worldPoint: 방 안 휴대폰의 위치. 그 자리에서 화면 가운데로 커지며 열린다.
-    public void Open(PhoneContent c, Behaviour[] disableWhileOpen, Vector3 worldPoint, string wallpaperSprite, bool useDarkWallpaperText, System.Action closed = null)
+    public void Open(PhoneContent c, Behaviour[] disableWhileOpen, Vector3 worldPoint, string wallpaperSprite, bool useDarkWallpaperText, System.Action closed = null, bool showBenchGallery = false)
     {
         content = c;
         onClosed = closed;
@@ -136,8 +136,11 @@ public class PhoneUI : MonoBehaviour
         batteryText.text = c.battery;
         lockTime.text = c.clock;
         lockDate.text = c.date;
+        FillLockNotices(c);
         myNumberText.text = "내 번호  " + c.myNumber;
         lightWallpaper = useDarkWallpaperText;
+        // Older copies of the scene identify the bench phone by its wallpaper.
+        benchGallery = showBenchGallery || wallpaperSprite == "wallpaper_cat";
         SetWallpaper(wallpaperSprite);
         BuildApps(c.apps);
         browserStack.Clear();
@@ -367,9 +370,9 @@ public class PhoneUI : MonoBehaviour
 
     void SetPage(GameObject page)
     {
-        foreach (var p in new[] { lockPage, homePage, listPage, threadPage, browserPage }) p.SetActive(p == page);
+        foreach (var p in new[] { lockPage, homePage, listPage, threadPage, browserPage, galleryPage, galleryPhotoPage, callHistoryPage }) p.SetActive(p == page);
         navBar.gameObject.SetActive(page != lockPage);
-        bool showingMessages = page == listPage || page == threadPage || page == browserPage;   // 밝은 배경 화면
+        bool showingMessages = page == listPage || page == threadPage || page == browserPage || page == galleryPage || page == galleryPhotoPage || page == callHistoryPage;
         messageBackground.gameObject.SetActive(showingMessages);
         Color statusColor = showingMessages || lightWallpaper ? new Color32(23, 24, 33, 255) : Color.white;
         statusLeft.color = batteryText.color = statusColor;
@@ -379,11 +382,80 @@ public class PhoneUI : MonoBehaviour
     }
 
     void ShowLock() => SetPage(lockPage);
+
+    RectTransform lockNotices;
+    GameObject lockToast;
+    Coroutine lockToastRoutine;
+
+    void ShowLockToast()
+    {
+        if (lockToastRoutine != null) StopCoroutine(lockToastRoutine);
+        lockToastRoutine = StartCoroutine(LockToastRoutine());
+    }
+
+    IEnumerator LockToastRoutine()
+    {
+        lockToast.SetActive(true);
+        yield return new WaitForSecondsRealtime(1.6f);
+        lockToast.SetActive(false);
+    }
+
+    // 잠금 화면 알림 카드 (날짜 아래, 반투명 흰 카드). 폰마다 PhoneContent.lockNotifications 로 채움
+    void FillLockNotices(PhoneContent c)
+    {
+        for (int i = lockNotices.childCount - 1; i >= 0; i--) Destroy(lockNotices.GetChild(i).gameObject);
+        if (c.lockNotifications == null) return;
+        // 한 줄 형식: "앱 이름|날짜|본문|아이콘색(#RRGGBB, 생략 가능)"
+        const float x = 44f, h = 150f, gap = 18f;
+        float y = DateY + 110f, w = SW - 2f * x;
+        foreach (var n in c.lockNotifications)
+        {
+            if (string.IsNullOrEmpty(n)) continue;
+            var parts = n.Split('|');
+            string app = parts.Length > 1 ? parts[0] : "", date = parts.Length > 2 ? parts[1] : "", body = parts[parts.Length > 2 ? 2 : parts.Length - 1];
+            Color iconColor = new Color32(70, 110, 190, 255);
+            if (parts.Length > 3) ColorUtility.TryParseHtmlString(parts[3], out iconColor);
+            var card = Img(lockNotices, "Notice", x, y, w, h, rounded, new Color(1f, 1f, 1f, 0.88f));
+            card.type = Image.Type.Sliced;
+            var icon = Img(card.transform, "AppIcon", 30f, 22f, 40f, 40f, rounded, iconColor);
+            icon.type = Image.Type.Sliced;
+            NoticeText(Txt(icon.transform, app.Length > 0 ? app.Substring(0, 1) : "", 0f, 0f, 40f, 40f, 24, Color.white, TextAnchor.MiddleCenter, true));
+            NoticeText(Txt(card.transform, app, 84f, 18f, w - 300f, 48f, 30, new Color32(90, 96, 112, 255), TextAnchor.MiddleLeft, false));
+            NoticeText(Txt(card.transform, date, w - 230f, 18f, 200f, 48f, 30, new Color32(90, 96, 112, 255), TextAnchor.MiddleRight, false));
+            NoticeText(Txt(card.transform, body, 30f, 74f, w - 60f, 56f, 36, new Color32(55, 59, 72, 255), TextAnchor.MiddleLeft, false));
+            y += h + gap;
+        }
+        noticeScale = -1f;
+    }
+
+    // 알림 글자를 화면에 보이는 실제 크기로 그려서(휴대폰 축소 배율만큼 글자 크기를 줄이고 칸은 키움) 깨지지 않게
+    readonly List<(Text t, int size, Vector2 rect)> noticeTexts = new List<(Text, int, Vector2)>();
+    float noticeScale = -1f;
+
+    void NoticeText(Text t) => noticeTexts.Add((t, t.fontSize, t.rectTransform.sizeDelta));
+
+    void LateUpdate()
+    {
+        if (!IsOpen || phoneRoot == null) return;
+        float k = Mathf.Max(0.05f, phoneRoot.localScale.x);
+        if (Mathf.Abs(k - noticeScale) < 0.001f) return;
+        noticeScale = k;
+        noticeTexts.RemoveAll(n => n.t == null);
+        foreach (var n in noticeTexts)
+        {
+            n.t.fontSize = Mathf.Max(1, Mathf.RoundToInt(n.size * k));
+            n.t.rectTransform.localScale = new Vector3(1f / k, 1f / k, 1f);
+            n.t.rectTransform.sizeDelta = n.rect * k;
+        }
+    }
     void ShowHome() => SetPage(homePage);
 
     void Back()
     {
         if (browserPage.activeSelf) BrowserBack();
+        else if (galleryPhotoPage.activeSelf) SetPage(galleryPage);
+        else if (galleryPage.activeSelf) ShowHome();
+        else if (callHistoryPage.activeSelf) ShowHome();
         else if (threadPage.activeSelf) ShowList();
         else if (listPage.activeSelf) ShowHome();
         else Close();
@@ -594,11 +666,21 @@ public class PhoneUI : MonoBehaviour
 
         // 잠금 화면: 아무 데나 누르면 홈으로
         lockPage = Page("LockPage");
-        Btn(Img(lockPage.transform, "TapArea", 0, 100, SW, SH - 100, null, new Color(0, 0, 0, 0), false), ShowHome);
+        Btn(Img(lockPage.transform, "TapArea", 0, 100, SW, SH - 100, null, new Color(0, 0, 0, 0), false), () => { if (content != null && content.lockOnly) ShowLockToast(); else ShowHome(); });
         statusIcons.Add(Img(lockPage.transform, "Lock", 378, 188, 36, 36, Load("icon_lock"), Color.white));
         lockTime = Txt(lockPage.transform, "", 0, 268, SW, 240, 190, Color.white, TextAnchor.MiddleCenter, false);
         lockDate = Txt(lockPage.transform, "", 0, DateY, SW, 70, 40, Color.white, TextAnchor.MiddleCenter, true);
         statusIcons.Add(Img(lockPage.transform, "SwipeUp", 364, 1318, 64, 64, Load("icon_swipe_up"), Color.white));
+        lockNotices = NewRect("LockNotices", lockPage.transform);
+        Place(lockNotices, 0, 0, SW, SH);
+        // 잠금 전용 폰을 누르면 잠깐 뜨는 "잠겨 있습니다" 안내
+        const float ltW = 360f, ltH = 80f;
+        var lt = Img(lockPage.transform, "LockToast", (SW - ltW) * 0.5f, 1170f, ltW, ltH, circle, new Color32(36, 40, 56, 235));
+        lt.type = Image.Type.Sliced;   // 양끝이 완전히 둥근 알약 모양
+        Img(lt.transform, "LockIcon", 70f, (ltH - 32f) * 0.5f, 32f, 32f, Load("icon_lock"), Color.white);
+        NoticeText(Txt(lt.transform, "잠겨 있습니다", 116f, 0f, ltW - 130f, ltH, 32, Color.white, TextAnchor.MiddleLeft, false));
+        lockToast = lt.gameObject;
+        lockToast.SetActive(false);
 
         // 홈 화면: 앱 네 개
         homePage = Page("HomePage");
@@ -639,6 +721,8 @@ public class PhoneUI : MonoBehaviour
         threadScroll.horizontal = false; threadScroll.scrollSensitivity = 30f;
 
         BuildBrowserPage();
+        BuildGallery();
+        BuildCallHistory();
 
         // 아래 내비게이션 버튼
         navBar = NewRect("NavBar", screen);
@@ -688,10 +772,10 @@ public class PhoneUI : MonoBehaviour
             UnityAction action;
             switch (id)
             {
-                case "phone":    icon = AppIcon("app_phone", x, y, size); action = () => Toast("통화 기록이 없습니다"); break;
+                case "phone":    icon = AppIcon("app_phone", x, y, size); action = ShowCallHistory; break;
                 case "message":  icon = AppIcon("app_message", x, y, size); action = ShowList; break;
                 case "internet": icon = AppIcon("app_internet", x, y, size); action = OpenBrowser; break;
-                case "gallery":  icon = AppIcon("app_gallery", x, y, size); action = () => Toast("저장된 사진이 없습니다"); break;
+                case "gallery":  icon = AppIcon("app_gallery", x, y, size); action = ShowGallery; break;
                 case "settings": icon = SettingsIcon(x, y, size); action = () => Toast("설정을 변경할 수 없습니다"); break;
                 default:
                     Debug.LogWarning($"[PhoneUI] 알 수 없는 앱 '{id}'");
@@ -787,6 +871,11 @@ public class PhoneUI : MonoBehaviour
 
     void OpenBrowser()
     {
+        if (benchGallery)
+        {
+            Toast("앱을 실행할 수 없습니다.");
+            return;
+        }
         if (content.browser == null) { Toast("인터넷에 연결할 수 없습니다"); return; }
         if (browserStack.Count == 0) browserStack.Add(new BrowserView { kind = "home" });
         SetPage(browserPage);
@@ -1103,7 +1192,8 @@ public class PhoneUI : MonoBehaviour
         btnRt.sizeDelta = new Vector2(FloatBtnSize, FloatBtnSize + 40);
         floatBtnGroup = btnRt.gameObject.AddComponent<CanvasGroup>();
         Btn(Magnifier(btnRt, 0, 0, FloatBtnSize, Accent), ToggleMagnify);
-        floatBtnLabel = Txt(btnRt, "확대하기", -20, FloatBtnSize + 6, FloatBtnSize + 40, 34, 24, Color.white, TextAnchor.MiddleCenter, true);
+        floatBtnLabel = Txt(btnRt, "확대하기", -20, FloatBtnSize + 6, FloatBtnSize + 40, 34, 26, Color.white, TextAnchor.MiddleCenter, false);
+        floatBtnLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         var barRt = NewRect("MagnifyBar", canvasRoot);
         barRt.anchorMin = barRt.anchorMax = new Vector2(0.5f, 0f);

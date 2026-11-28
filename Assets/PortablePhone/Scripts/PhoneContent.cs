@@ -41,6 +41,10 @@ public class PhoneContent
     [Tooltip("홈 화면 앱 (phone, message, internet, gallery, settings). 비워 두면 기본 네 개")]
     public List<string> apps = new List<string>();
     public List<PhoneConversation> conversations = new List<PhoneConversation>();
+    [Tooltip("잠금 화면 알림 (한 줄에 하나). 비워 두면 알림 없음")]
+    public List<string> lockNotifications = new List<string>();
+    [Tooltip("켜면 잠금 화면을 눌러도 홈 화면으로 넘어가지 않음")]
+    public bool lockOnly;
 
     // 인터넷 앱 데이터 (방문 기록·기사). 없으면 인터넷 앱은 "연결할 수 없습니다" 만 띄운다.
     [NonSerialized] public PhoneBrowserData browser;

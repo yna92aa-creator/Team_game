@@ -16,6 +16,10 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
     [SerializeField] Texture photo;
     [SerializeField] Texture secondPhoto;
     [SerializeField] bool overlapPhotos;
+    [Tooltip("겹친 두 사진을 같은 크기로, 뒤 사진은 위 오른쪽에 시계 반대 방향으로 기울여 배치 (CCTV)")]
+    [SerializeField] bool tiltedOverlap;
+    [Tooltip("사진에 곱할 색. 회색으로 낮추면 사진이 어두워짐 (흰색 = 원본)")]
+    [SerializeField] Color photoTint = Color.white;
     [SerializeField] SlidingDrawer sourceDrawer;
     [SerializeField] bool unfoldCover;
     [Tooltip("멀리서도 눌러 볼 수 있는 벽 안내문 등에 사용")]
@@ -66,6 +70,13 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
     Canvas lockedControls;
     bool busy;
     bool secondPhotoInFront;
+
+    internal void SetInspectionTexture(Texture texture)
+    {
+        photo = texture;
+        showCard = false;
+        borderFraction = 0f;
+    }
 
     public void Interact()
     {
@@ -309,6 +320,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
             ? target.AddComponent<FeatheredPaperImage>()
             : target.AddComponent<RawImage>();
         image.texture = texture;
+        image.color = photoTint;   // 사진 색감(어둡게 등)
         return image;
     }
 
@@ -354,12 +366,26 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
     void LayoutOverlap(float aspect, float maxW, float maxH)
     {
         float secondAspect = secondPhoto.width / (float)secondPhoto.height;
-        float height = Mathf.Min(maxH / 1.17f, maxW / (Mathf.Max(aspect, secondAspect) + 0.26f));
+        if (!tiltedOverlap)
+        {
+            float h0 = Mathf.Min(maxH / 1.17f, maxW / (Mathf.Max(aspect, secondAspect) + 0.26f));
+            photoRt.sizeDelta = new Vector2(h0 * aspect, h0);
+            secondPhotoRt.sizeDelta = new Vector2(h0 * secondAspect, h0);
+            photoRt.anchoredPosition = new Vector2(-0.06f, -0.035f) * h0;
+            secondPhotoRt.anchoredPosition = new Vector2(0.06f, 0.035f) * h0;
+            secondPhotoRt.localRotation = Quaternion.Euler(0f, 0f, -7f);
+            var f0 = secondPhotoInFront ? secondPhotoRt : photoRt;
+            if (f0.GetSiblingIndex() == 0) f0.SetAsLastSibling();
+            return;
+        }
+        // 참고 그림: 아래 왼쪽은 반듯한 사진, 위 오른쪽은 시계 반대 방향으로 기울어진 같은 크기 사진
+        float height = Mathf.Min(maxH / 1.45f, maxW / (aspect + 0.45f));
         photoRt.sizeDelta = new Vector2(height * aspect, height);
-        secondPhotoRt.sizeDelta = new Vector2(height * secondAspect, height);
-        photoRt.anchoredPosition = new Vector2(-0.06f, -0.035f) * height;
-        secondPhotoRt.anchoredPosition = new Vector2(0.06f, 0.035f) * height;
-        secondPhotoRt.localRotation = Quaternion.Euler(0f, 0f, -7f);
+        secondPhotoRt.sizeDelta = photoRt.sizeDelta;   // 두 사진 크기를 똑같이
+        photoRt.anchoredPosition = new Vector2(-0.08f, -0.12f) * height;
+        photoRt.localRotation = Quaternion.identity;
+        secondPhotoRt.anchoredPosition = new Vector2(0.08f, 0.12f) * height;
+        secondPhotoRt.localRotation = Quaternion.Euler(0f, 0f, 8f);
         var front = secondPhotoInFront ? secondPhotoRt : photoRt;
         if (front.GetSiblingIndex() == 0) front.SetAsLastSibling();
     }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -115,6 +115,12 @@ public partial class MailApp : MonoBehaviour
     RectTransform listContent;
     ScrollRect listScroll, bodyScroll;
     RectTransform bodyContent, bodyRect;
+    RectTransform attachmentRow;
+    Text attachmentLabel;
+    RectTransform attachmentOverlay;
+    RawImage attachmentImage;
+    AspectRatioFitter attachmentFit;
+    const float AttachmentRowHeight = 54f;
     Text fieldLabel1, fieldLabel2, fieldValue1, fieldValue2, fieldValue3, bodyText, emptyText;
     GameObject fieldsBlock;
     GameObject listArea, contentArea, offlinePanel;
@@ -181,6 +187,7 @@ public partial class MailApp : MonoBehaviour
     public void Close()
     {
         if (!IsOpen || busy) return;
+        if (attachmentOverlay != null) attachmentOverlay.gameObject.SetActive(false);
         if (fadeRoutine != null) StopCoroutine(fadeRoutine);
         fadeRoutine = StartCoroutine(CloseRoutine());
     }
@@ -299,6 +306,7 @@ public partial class MailApp : MonoBehaviour
         window.anchoredPosition = topLeft / scaler.scaleFactor + new Vector2(W, -H) * 0.5f;
         alignedScreen = new Vector2Int(Screen.width, Screen.height);
         UpdateNetIcon();   // 화면 배율이 정해졌으니 아이콘도 그 크기에 맞춰 다시 그림
+        FitAllChecks();    // 체크박스도 화면 픽셀에 맞춰 다시 그림
     }
 
     void MutePostProcessing(bool mute)
@@ -342,6 +350,11 @@ public partial class MailApp : MonoBehaviour
 #if ENABLE_INPUT_SYSTEM
         var kb = Keyboard.current;
         if (kb == null) return;
+        if (attachmentOverlay != null && attachmentOverlay.gameObject.activeSelf)
+        {
+            if (kb.escapeKey.wasPressedThisFrame) CloseAttachment();
+            return;
+        }
         bool enter = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
         if (pwField != null && pwField.isFocused)
         {
@@ -497,6 +510,9 @@ public partial class MailApp : MonoBehaviour
         fieldsBlock.SetActive(has);
         bodyText.gameObject.SetActive(has);
         emptyText.gameObject.SetActive(!has);
+        bool attached = has && selected.data.attachmentPreview != null;
+        attachmentRow.gameObject.SetActive(attached);
+        if (attached) attachmentLabel.text = selected.data.attachmentName;
         if (!has) { emptyText.text = string.IsNullOrEmpty(searchText) ? "메일이 없습니다." : "검색 결과가 없습니다."; return; }
 
         var d = selected.data;
@@ -509,9 +525,17 @@ public partial class MailApp : MonoBehaviour
         fieldValue3.text = d.subject;
 
         bodyText.text = d.body;
-        float textH = Mathf.Ceil(bodyText.preferredHeight) + 4f;
-        bodyRect.sizeDelta = new Vector2(bodyRect.sizeDelta.x, textH);
-        bodyContent.sizeDelta = new Vector2(0f, textH + 30f);
+        float textH = Mathf.Ceil(TextPrefH(bodyText)) + 4f;
+        SetTextRect(bodyText, new Vector2(GetTextRect(bodyText).x, textH));
+        float contentHeight = textH + 30f;
+        if (attached)
+        {
+            attachmentRow.anchoredPosition = new Vector2(20f, -contentHeight);
+            contentHeight += AttachmentRowHeight + 12f;
+        }
+        bodyContent.sizeDelta = new Vector2(0f, contentHeight);
+        bodyScroll.StopMovement();
+        bodyContent.anchoredPosition = Vector2.zero;
         bodyScroll.verticalNormalizedPosition = 1f;
     }
 
@@ -601,7 +625,8 @@ public partial class MailApp : MonoBehaviour
         var max = CaptionButton(bar, bx + bw + gap, by, bw, bh, () => Flash("이미 최대 크기입니다."));
         BoxIcon(max, bw * 0.5f, bh * 0.5f, 16f, 13f);                             // □ (윗변 두껍게)
         var close = CaptionButton(bar, bx + 2f * (bw + gap), by, bw, bh, Close);
-        Icon(close, MailIcons.CloseX, bw * 0.5f - 1f, bh * 0.5f - 1f, 23f);      // ✕ (부드러운 선, 굵게)
+        Bar(close, bw * 0.5f - 1f, bh * 0.5f - 1f, 23f, 3.5f, 45f);
+        Bar(close, bw * 0.5f - 1f, bh * 0.5f - 1f, 23f, 3.5f, -45f);
     }
 
     /// <summary>
@@ -1055,14 +1080,82 @@ public partial class MailApp : MonoBehaviour
         Line(fields, 20f, 116f, ListW - 76f, 1f, Border);
 
         bodyScroll = ScrollArea(area, 0f, 164f, ListW, h - 166f, out bodyContent, autoHide: false);
+        attachmentRow = Rect(bodyContent, "Attachment", 20f, 0f, ListW - 64f, AttachmentRowHeight);
+        var attachmentBackground = attachmentRow.gameObject.AddComponent<Image>();
+        attachmentBackground.color = new Color32(240, 240, 240, 255);
+        Outline(attachmentRow.gameObject, Border, 1f);
+        var clip = Rect(attachmentRow, "Paperclip", 11f, 11f, 32f, 32f).gameObject.AddComponent<RawImage>();
+        clip.texture = Resources.Load<Texture2D>("MailPaperclip");
+        clip.enabled = clip.texture != null;
+        clip.raycastTarget = false;
+        attachmentLabel = Label(attachmentRow, "Filename", "", 23, TextDark,
+            TextAnchor.MiddleLeft, FontStyle.Bold, 52f, 0f, 199f, AttachmentRowHeight);
+        var previewButton = MakeButton(attachmentRow, "미리보기", 255f, 9f, 120f, 36f,
+            OpenAttachment, 19, flat: true);
+        previewButton.targetGraphic.color = new Color32(209, 206, 200, 255);
+        var previewLabel = previewButton.GetComponentInChildren<Text>();
+        previewLabel.GetComponent<UnityEngine.UI.Shadow>().enabled = false;
+        var rim = new Color32(111, 110, 106, 255);
+        var light = new Color32(246, 245, 241, 255);
+        Line(previewButton.transform, 0f, 0f, 120f, 1f, rim);
+        Line(previewButton.transform, 0f, 0f, 1f, 36f, rim);
+        Line(previewButton.transform, 0f, 35f, 120f, 1f, rim);
+        Line(previewButton.transform, 119f, 0f, 1f, 36f, rim);
+        Line(previewButton.transform, 1f, 1f, 118f, 1f, light);
+        Line(previewButton.transform, 1f, 1f, 1f, 34f, light);
+        attachmentRow.gameObject.SetActive(false);
         bodyRect = Rect(bodyContent, "Body", 42f, 8f, ListW - 110f, 100f);
         bodyText = bodyRect.gameObject.AddComponent<Text>();
-        Style(bodyText, "", 22, TextDark, TextAnchor.UpperLeft, FontStyle.Normal);
+        Style(bodyText, "", 24, TextDark, TextAnchor.UpperLeft, FontStyle.Normal);
+        bodyText.GetComponent<UnityEngine.UI.Shadow>().enabled = false;
         bodyText.supportRichText = true;   // <b>굵게</b>
         bodyText.lineSpacing = 1.25f;
 
         emptyText = Label(area, "Empty", "메일이 없습니다.", 22, TextGray, TextAnchor.MiddleCenter, FontStyle.Normal, 0f, 40f, ListW, h - 40f);
     }
+
+    void OpenAttachment()
+    {
+        var texture = selected?.data.attachmentPreview;
+        if (texture == null) return;
+
+        if (attachmentOverlay == null)
+        {
+            attachmentOverlay = Stretch(root.transform, "Attachment Preview Overlay");
+            var backdrop = Stretch(attachmentOverlay, "Preview Backdrop").gameObject.AddComponent<Image>();
+            backdrop.color = new Color(0f, 0f, 0f, .58f);
+            var dismiss = backdrop.gameObject.AddComponent<UnityEngine.UI.Button>();
+            dismiss.targetGraphic = backdrop;
+            dismiss.transition = Selectable.Transition.None;
+            dismiss.onClick.AddListener(CloseAttachment);
+
+            var safeArea = Stretch(attachmentOverlay, "Preview Margins");
+            safeArea.anchorMin = new Vector2(.04f, .04f);
+            safeArea.anchorMax = new Vector2(.96f, .96f);
+            var picture = Stretch(safeArea, "Will Preview");
+            attachmentImage = picture.gameObject.AddComponent<RawImage>();
+            attachmentFit = picture.gameObject.AddComponent<AspectRatioFitter>();
+            attachmentFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+
+            var close = Stretch(picture, "Preview Close");
+            close.anchorMin = new Vector2(.963f, .945f);
+            close.anchorMax = new Vector2(.997f, .998f);
+            var hit = close.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var button = close.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = hit;
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(CloseAttachment);
+        }
+
+        attachmentImage.texture = texture;
+        attachmentFit.aspectRatio = texture.width / (float)texture.height;
+        attachmentOverlay.SetAsLastSibling();
+        attachmentOverlay.gameObject.SetActive(true);
+        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+    }
+
+    void CloseAttachment() => attachmentOverlay.gameObject.SetActive(false);
 
     void BuildStatusBar()
     {
@@ -1100,7 +1193,7 @@ public partial class MailApp : MonoBehaviour
     {
         RefreshMessenger();
         if (netIcon == null || scaler == null) return;
-        float s = Mathf.Max(0.05f, scaler.scaleFactor);
+        float s = Mathf.Max(0.05f, UiScale);
         int px = Mathf.Max(8, Mathf.RoundToInt(NetIconUnits * s));
         netIcon.sprite = MailIcons.NetIconAt(Online || WifiConnected, px);
         netIcon.color = new Color32(70, 70, 70, 255);   // 진한 회색 (검정보다 살짝 부드럽게)
@@ -1213,11 +1306,171 @@ public partial class MailApp : MonoBehaviour
     /// <summary>테두리가 끊기지 않도록 "진한 사각형 + 안쪽 흰 사각형" 두 겹으로 그리는 체크박스</summary>
     void Checkbox(Transform parent, float cx, float cy, bool onDark)
     {
-        float size = 22f, border = WorldMode ? 3f : 2f;
-        var outer = Rect(parent, "Check", cx - size * 0.5f, cy - size * 0.5f, size, size);
-        var o = outer.gameObject.AddComponent<Image>(); o.color = onDark ? Color.white : new Color32(70, 70, 70, 255); o.raycastTarget = false;
-        var inner = Rect(outer, "Inner", border, border, size - border * 2f, size - border * 2f);
-        var i = inner.gameObject.AddComponent<Image>(); i.color = Color.white; i.raycastTarget = false;
+        // 화면 픽셀 크기에 딱 맞춘 한 장짜리 그림으로 그려서 모든 칸의 테두리 두께가 똑같게
+        var rt = Rect(parent, "Check", 0f, 0f, 22f, 22f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(cx, -cy);
+        var img = rt.gameObject.AddComponent<Image>(); img.raycastTarget = false;
+        checks.RemoveAll(c => c.img == null);
+        checks.Add((img, onDark));
+        FitCheck(img, onDark);
+    }
+
+    readonly List<(Image img, bool dark)> checks = new List<(Image, bool)>();
+
+    void FitCheck(Image img, bool dark)
+    {
+        float s = Mathf.Max(0.05f, UiScale);
+        int px = Mathf.Max(8, Mathf.RoundToInt(22f * s));
+        int b = Mathf.Max(1, Mathf.RoundToInt(2f * s));
+        img.sprite = CheckSprite(px, b, dark);
+        img.rectTransform.sizeDelta = new Vector2(px / s, px / s);
+    }
+
+    readonly List<UnityEngine.UI.Shadow> textShadows = new List<UnityEngine.UI.Shadow>();
+
+    void FitAllChecks()
+    {
+        checks.RemoveAll(c => c.img == null);
+        foreach (var c in checks) FitCheck(c.img, c.dark);
+    }
+
+    // ── 글자를 화면 픽셀 크기 그대로 그리기 ──
+    // 화면 배율(예: 0.6배)이 소수면 글자를 작게 그린 뒤 늘려 붙여서 뿌옇게 보임.
+    // 그래서 글자 크기를 '실제 픽셀 크기'로 바꾸고, 그만큼 칸을 줄여(1/배율) 겉보기 크기는 그대로 둠.
+    class TextFit { public int size; public Vector2 rect; public float s = 1f; }
+    readonly Dictionary<Text, TextFit> textFits = new Dictionary<Text, TextFit>();
+    readonly List<Text> textScan = new List<Text>();
+
+    /// <summary>실제 화면 배율 (화면 크기에 맞춰 바뀌는 배율까지 포함한 최종 값)</summary>
+    float UiScale => canvas != null ? canvas.scaleFactor : 1f;
+    float lastUiScale = -1f;
+
+    void LateUpdate()
+    {
+        if (canvas != null && Mathf.Abs(canvas.scaleFactor - lastUiScale) > 0.0001f)
+        {
+            lastUiScale = canvas.scaleFactor;
+            FitAllChecks();
+            FitAllNoticeBorders();
+            UpdateNetIcon();
+        }
+        // 글자 픽셀 맞춤(FitTexts)은 사용자 요청으로 끔 — 원래 글자 모양 유지
+    }
+
+    void FitTexts()
+    {
+        if (window == null || scaler == null || !window.gameObject.activeInHierarchy) return;
+        float s = Mathf.Max(0.05f, UiScale);
+        window.GetComponentsInChildren(true, textScan);
+        foreach (var t in textScan)
+        {
+            var rt = t.rectTransform;
+            var branch = FindPixelBranch(rt);
+            if (branch != null) { RegisterBranch(branch); continue; }
+            if (!textFits.TryGetValue(t, out var fi))
+            {
+                if (rt.anchorMin != rt.anchorMax || t.GetComponentInParent<InputField>(true) != null) { fi = null; }
+                else fi = new TextFit { size = t.fontSize, rect = rt.sizeDelta };
+                textFits[t] = fi;
+            }
+            var sh = t.GetComponent<UnityEngine.UI.Shadow>();
+            if (fi == null) { if (sh != null) sh.effectDistance = new Vector2(1f / s, 0f); continue; }
+            if (Mathf.Abs(fi.s - s) < 0.0001f) continue;
+            fi.s = s;
+            t.fontSize = Mathf.Max(1, Mathf.RoundToInt(fi.size * s));
+            rt.localScale = new Vector3(1f / s, 1f / s, 1f);
+            rt.sizeDelta = fi.rect * s;
+            if (sh != null) sh.effectDistance = new Vector2(1f, 0f);   // 화면 픽셀 정확히 1칸
+        }
+        FitBranches();
+    }
+
+    // ── 카드(알림·말풍선) 통째로 실제 픽셀 크기로 그리기 ──
+    // 카드 전체를 1/배율로 키운 뒤 안쪽 위치·크기·글자 크기를 배율만큼 줄여 정수 픽셀로 맞춤
+    // → 테두리 1픽셀 선, 파란 칸, 글자가 모두 화면 픽셀에 딱 맞아 또렷함
+    static readonly string[] PixelBranchNames = { "BankNotice", "Sent", "Received" };
+    class BranchBase { public Vector2 pos, size; public int font; }
+    readonly Dictionary<RectTransform, float> branchScale = new Dictionary<RectTransform, float>();
+    readonly Dictionary<RectTransform, BranchBase> branchBase = new Dictionary<RectTransform, BranchBase>();
+
+    RectTransform FindPixelBranch(Transform t)
+    {
+        for (var p = t; p != null && p != window; p = p.parent)
+            foreach (var n in PixelBranchNames) if (p.name == n) return p as RectTransform;
+        return null;
+    }
+
+    void RegisterBranch(RectTransform root)
+    {
+        if (branchScale.ContainsKey(root)) return;
+        foreach (var rt in root.GetComponentsInChildren<RectTransform>(true))
+        {
+            var t = rt.GetComponent<Text>();
+            branchBase[rt] = new BranchBase { pos = rt.anchoredPosition, size = rt.sizeDelta, font = t != null ? t.fontSize : 0 };
+            var img = rt.GetComponent<Image>();
+            if (img != null && img.type == Image.Type.Sliced) img.pixelsPerUnitMultiplier = 1f;
+        }
+        branchScale[root] = 0f;
+    }
+
+    void FitBranches()
+    {
+        float s = Mathf.Max(0.05f, UiScale);
+        var roots = new List<RectTransform>(branchScale.Keys);
+        foreach (var root in roots)
+        {
+            if (root == null) { branchScale.Remove(root); continue; }
+            if (Mathf.Abs(branchScale[root] - s) < 0.0001f) continue;
+            branchScale[root] = s;
+            foreach (var rt in root.GetComponentsInChildren<RectTransform>(true))
+            {
+                if (!branchBase.TryGetValue(rt, out var b)) continue;
+                if (rt == root)
+                {
+                    rt.localScale = new Vector3(1f / s, 1f / s, 1f);
+                    rt.sizeDelta = new Vector2(Mathf.Round(b.size.x * s), Mathf.Round(b.size.y * s));
+                }
+                else
+                {
+                    rt.anchoredPosition = new Vector2(Mathf.Round(b.pos.x * s), Mathf.Round(b.pos.y * s));
+                    rt.sizeDelta = new Vector2(Mathf.Round(b.size.x * s), Mathf.Round(b.size.y * s));
+                }
+                var t = rt.GetComponent<Text>();
+                if (t != null) t.fontSize = Mathf.Max(1, Mathf.RoundToInt(b.font * s));
+                var img = rt.GetComponent<Image>();
+                if (img != null && img.type == Image.Type.Sliced) img.pixelsPerUnitMultiplier = 1f / s;   // 둥근 모서리 크기는 그대로
+            }
+        }
+    }
+
+    /// <summary>글자 높이(겉보기 단위). 픽셀 맞춤이 적용된 글자도 올바르게 계산</summary>
+    static float TextPrefH(Text t) => t.preferredHeight * t.rectTransform.localScale.y;
+
+    /// <summary>글자 칸 크기 바꾸기(겉보기 단위). 픽셀 맞춤이 적용된 글자도 올바르게 반영</summary>
+    void SetTextRect(Text t, Vector2 size)
+    {
+        if (textFits.TryGetValue(t, out var fi) && fi != null) { fi.rect = size; t.rectTransform.sizeDelta = size * fi.s; }
+        else t.rectTransform.sizeDelta = size;
+    }
+
+    Vector2 GetTextRect(Text t) => textFits.TryGetValue(t, out var fi) && fi != null ? fi.rect : t.rectTransform.sizeDelta;
+
+    static readonly Dictionary<string, Sprite> checkSprites = new Dictionary<string, Sprite>();
+    static Sprite CheckSprite(int px, int b, bool dark)
+    {
+        string key = px + "_" + b + "_" + dark;
+        if (checkSprites.TryGetValue(key, out var sp) && sp != null) return sp;
+        var tex = new Texture2D(px, px, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        var edge = dark ? new Color32(255, 255, 255, 255) : new Color32(70, 70, 70, 255);
+        var cols = new Color32[px * px];
+        for (int y = 0; y < px; y++)
+            for (int x = 0; x < px; x++)
+                cols[y * px + x] = (x < b || y < b || x >= px - b || y >= px - b) ? edge : new Color32(255, 255, 255, 255);
+        tex.SetPixels32(cols); tex.Apply(false, true);
+        sp = Sprite.Create(tex, new Rect(0, 0, px, px), new Vector2(0.5f, 0.5f), 100f);
+        checkSprites[key] = sp;
+        return sp;
     }
 
     /// <summary>(cx, cy)를 중심으로 하는 막대 하나 (회전 가능)</summary>
