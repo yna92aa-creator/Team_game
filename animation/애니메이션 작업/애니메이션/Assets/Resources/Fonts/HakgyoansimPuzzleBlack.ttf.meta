@@ -1,0 +1,22 @@
+fileFormatVersion: 2
+guid: f65ed79eef114913bdf246d609266939
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 16
+  forceTextureCase: -2
+  characterSpacing: 0
+  characterPadding: 1
+  includeFontData: 1
+  fontNames:
+  - Hakgyoansim Puzzle TTF
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: 68d011ca3075aa148abe7f7d5febab20, type: 3}
+  customCharacters: 
+  fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

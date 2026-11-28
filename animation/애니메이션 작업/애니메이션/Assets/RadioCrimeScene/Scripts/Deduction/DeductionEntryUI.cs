@@ -1,0 +1,98 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+sealed class DeductionEntryUI
+{
+    readonly GameObject root;
+    readonly Canvas canvas;
+    readonly RectTransform area, report, request;
+    readonly TMP_Text label, shortcut, requestLabel;
+
+    public DeductionEntryUI(Transform owner, Action onOpen, Action onReport, Action onRequest)
+    {
+        root = new GameObject("Deduction HUD", typeof(RectTransform), typeof(Canvas),
+            typeof(CanvasScaler), typeof(GraphicRaycaster));
+        root.transform.SetParent(owner, false);
+        canvas = root.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 100;
+        var scaler = root.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1280, 720);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        area = MakeFolder("최종 추리", -20, new Color32(160, 188, 206, 255), onOpen, out var deductionLabel);
+        label = deductionLabel;
+        var key = DeductionSubmissionUI.Rect("F8 key", area, 0, .79f, .43f, 1);
+        shortcut = key.gameObject.AddComponent<TextMeshProUGUI>();
+        shortcut.font = DeductionSubmissionUI.ShortcutFont;
+        shortcut.color = DeductionSubmissionUI.HudFill;
+        shortcut.fontSize = 11;
+        shortcut.text = "F8";
+        shortcut.alignment = TextAlignmentOptions.Center;
+        shortcut.raycastTarget = false;
+
+        report = MakeFolder("사건 보고서", -236, new Color32(225, 185, 124, 255), onReport, out _);
+        request = MakeFolder("의뢰서", -128, new Color32(179, 197, 173, 255), onRequest, out var caption);
+        requestLabel = caption;
+
+        if (EventSystem.current == null)
+        {
+            var events = new GameObject("Deduction HUD Event System", typeof(EventSystem),
+                typeof(InputSystemUIInputModule));
+            events.transform.SetParent(owner, false);
+        }
+    }
+
+    RectTransform MakeFolder(string title, float right, Color cover, Action action, out TMP_Text text)
+    {
+        var folder = (RectTransform)new GameObject(title, typeof(RectTransform), typeof(Button)).transform;
+        folder.SetParent(root.transform, false);
+        folder.anchorMin = folder.anchorMax = folder.pivot = Vector2.one;
+        folder.anchoredPosition = new Vector2(right, -20);
+        folder.sizeDelta = new Vector2(100, 48);
+        DeductionSubmissionUI.Box("Tab", folder, 0, .65f, .43f, 1, cover);
+        var body = DeductionSubmissionUI.Box("Cover", folder, 0, 0, 1, .79f, cover);
+        var caption = DeductionSubmissionUI.Rect("Label", body, 0, 0, 1, 1);
+        text = caption.gameObject.AddComponent<TextMeshProUGUI>();
+        text.font = DeductionSubmissionUI.KoreanFont;
+        text.text = title;
+        text.fontSize = 16;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = TextAlignmentOptions.Center;
+        text.color = DeductionSubmissionUI.HudFill;
+        text.raycastTarget = false;
+        var button = folder.GetComponent<Button>();
+        DeductionSubmissionUI.StyleControl(button, body.GetComponent<Image>());
+        button.onClick.AddListener(() => action());
+        return folder;
+    }
+
+    public void SetVisible(bool visible, bool touch, bool deductionOpen = false, bool requestOpen = false)
+    {
+        if (visible && !label.font)
+        {
+            label.font = DeductionSubmissionUI.KoreanFont;
+            shortcut.font = DeductionSubmissionUI.ShortcutFont;
+        }
+        canvas.sortingOrder = deductionOpen ? 1201 : 100;
+        root.SetActive(visible);
+        area.gameObject.SetActive(!requestOpen);
+        report.gameObject.SetActive(!requestOpen);
+        requestLabel.text = requestOpen ? "사건현장" : "의뢰서";
+        request.anchoredPosition = new Vector2(requestOpen ? -20 : -128, -20);
+        var key = shortcut.gameObject;
+        if (key.activeSelf == touch)
+            key.SetActive(!touch);
+    }
+
+    public bool Contains(Vector2 screenPosition) =>
+        root.activeInHierarchy &&
+        ((area.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(area, screenPosition)) ||
+         (report.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(report, screenPosition)) ||
+         RectTransformUtility.RectangleContainsScreenPoint(request, screenPosition));
+}
