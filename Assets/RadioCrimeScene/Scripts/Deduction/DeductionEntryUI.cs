@@ -11,9 +11,11 @@ sealed class DeductionEntryUI
     readonly Canvas canvas;
     readonly RectTransform area, report, request;
     readonly TMP_Text label, shortcut, requestLabel;
+    readonly Texture2D icon;
 
-    public DeductionEntryUI(Transform owner, Action onOpen, Action onReport, Action onRequest)
+    public DeductionEntryUI(Transform owner, Action onOpen, Action onReport, Action onRequest, Texture2D folderIcon = null)
     {
+        icon = folderIcon ? folderIcon : Resources.Load<Texture2D>("CaseReport_Icon");
         root = new GameObject("Deduction HUD", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
         root.transform.SetParent(owner, false);
@@ -27,7 +29,7 @@ sealed class DeductionEntryUI
 
         area = MakeFolder("최종 추리", -20, new Color32(160, 188, 206, 255), onOpen, out var deductionLabel);
         label = deductionLabel;
-        var key = DeductionSubmissionUI.Rect("F8 key", area, 0, .79f, .43f, 1);
+        var key = DeductionSubmissionUI.Rect("F8 key", area, .15f, .68f, .85f, .92f);
         shortcut = key.gameObject.AddComponent<TextMeshProUGUI>();
         shortcut.font = DeductionSubmissionUI.ShortcutFont;
         shortcut.color = DeductionSubmissionUI.HudFill;
@@ -54,10 +56,12 @@ sealed class DeductionEntryUI
         folder.SetParent(root.transform, false);
         folder.anchorMin = folder.anchorMax = folder.pivot = Vector2.one;
         folder.anchoredPosition = new Vector2(right, -20);
-        folder.sizeDelta = new Vector2(100, 48);
-        DeductionSubmissionUI.Box("Tab", folder, 0, .65f, .43f, 1, cover);
-        var body = DeductionSubmissionUI.Box("Cover", folder, 0, 0, 1, .79f, cover);
-        var caption = DeductionSubmissionUI.Rect("Label", body, 0, 0, 1, 1);
+        const float width = 78f;
+        folder.sizeDelta = new Vector2(width, icon ? width * icon.height / icon.width : width);
+        var image = folder.gameObject.AddComponent<RawImage>();
+        image.texture = icon;
+        image.color = cover;
+        var caption = DeductionSubmissionUI.Rect("Label", folder, .04f, .07f, .96f, .26f);
         text = caption.gameObject.AddComponent<TextMeshProUGUI>();
         text.font = DeductionSubmissionUI.KoreanFont;
         text.text = title;
@@ -67,7 +71,7 @@ sealed class DeductionEntryUI
         text.color = DeductionSubmissionUI.HudFill;
         text.raycastTarget = false;
         var button = folder.GetComponent<Button>();
-        DeductionSubmissionUI.StyleControl(button, body.GetComponent<Image>());
+        DeductionSubmissionUI.StyleControl(button, image);
         button.onClick.AddListener(() => action());
         return folder;
     }

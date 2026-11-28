@@ -54,7 +54,7 @@ sealed class DeductionSubmissionUI : IDisposable
     GameObject ownedEventSystem;
 
     public DeductionSubmissionUI(Transform owner, Suspect[] options,
-        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation)
+        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation, string scenePath)
     {
         font = InterfaceFont;
         root = new GameObject("Deduction Canvas", typeof(RectTransform), typeof(Canvas),
@@ -129,7 +129,7 @@ sealed class DeductionSubmissionUI : IDisposable
         result = new DeductionResultUI(this, resultPage);
         MakeButton(resultPage, "다시 추리하기", 0.73f, 0.05f, 0.96f, 0.15f, Show);
         reportPage = Box("Case report", root.transform, 0, 0, 1, 1, Color.white);
-        requestPage = BuildRequestPage(onResumeInvestigation);
+        requestPage = BuildRequestPage(onResumeInvestigation, scenePath);
         root.SetActive(false);
     }
 
@@ -155,6 +155,12 @@ sealed class DeductionSubmissionUI : IDisposable
     public void ShowRequest() => SelectPage(requestPage);
     public bool IsRequestVisible => requestPage.gameObject.activeSelf;
 
+    public void SetSubmissionUnavailable(string message)
+    {
+        submit.interactable = false;
+        SetStatus(message);
+    }
+
     void SelectPage(RectTransform page)
     {
         sheet.gameObject.SetActive(page == sheet);
@@ -162,7 +168,7 @@ sealed class DeductionSubmissionUI : IDisposable
         requestPage.gameObject.SetActive(page == requestPage);
     }
 
-    RectTransform BuildRequestPage(Action onResumeInvestigation)
+    RectTransform BuildRequestPage(Action onResumeInvestigation, string scenePath)
     {
         var backdrop = Box("Case request", root.transform, 0, 0, 1, 1, new Color(.075f, .074f, .078f));
         var page = Rect("Notebook", backdrop, 0, 0, 1, 1);
@@ -204,7 +210,7 @@ sealed class DeductionSubmissionUI : IDisposable
         title.color = new Color(.99f, .89f, .24f);
         title.fontStyle = FontStyles.Bold;
         var description = Label(page, "", .509f, .35f, .94f, .64f, 23, TextAlignmentOptions.TopLeft);
-        var briefing = OpeningSequence.CaseBriefings.First(item => item.ScenePath == FirstPersonDetective.RadioScenePath);
+        var briefing = OpeningSequence.CaseBriefings.First(item => item.ScenePath == scenePath);
         title.text = briefing.Title;
         description.text = briefing.Description;
         photograph.texture = Resources.Load<Texture2D>(briefing.Photo);

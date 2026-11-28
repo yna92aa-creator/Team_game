@@ -3,25 +3,27 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// 게임 화면 오른쪽 위에 항상 떠 있는 사건보고서 버튼.
-/// 누르면 사건보고서가 화면 가운데에 크게 뜨고, 보고서 바깥을 누르면 원래 화면으로 돌아갑니다.
+/// TeamGame의 사건 메뉴와 사건보고서 뷰어.
 /// </summary>
 public class CaseReportHUD : MonoBehaviour
 {
     [SerializeField] Texture2D icon;
     [SerializeField] Texture2D report;
-    [SerializeField] float iconSize = 110f;           // 1080p 기준 픽셀
-    [SerializeField] Vector2 iconMargin = new Vector2(28f, 28f);
     [SerializeField] float reportScreenFraction = 0.9f;
 
-    public static bool IsOpen { get; private set; }
+    static CaseReportHUD activeHud;
+    public static bool IsOpen => activeHud && activeHud.isActiveAndEnabled &&
+        (activeHud.viewer.activeSelf || activeHud.deduction.IsOpen);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { IsOpen = false; }
+    static void ResetStatics() { activeHud = null; }
 
     GameObject viewer;
     FirstPersonWalker walker;
     Canvas controls;
+    DeductionEntryUI folders;
+    DeductionManager deduction;
+    bool controlsPaused;
 
     void Start()
     {
@@ -33,14 +35,6 @@ public class CaseReportHUD : MonoBehaviour
         var canvas = root.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 300;
         var sc = root.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 1f;
-
-        // 오른쪽 위 버튼 (항상 표시)
-        var btn = NewRect("ReportButton", root.transform);
-        btn.anchorMin = btn.anchorMax = btn.pivot = new Vector2(1f, 1f);
-        btn.anchoredPosition = new Vector2(-iconMargin.x, -iconMargin.y);
-        btn.sizeDelta = new Vector2(iconSize, iconSize * icon.height / Mathf.Max(1f, icon.width));
-        var bimg = btn.gameObject.AddComponent<RawImage>(); bimg.texture = icon;
-        btn.gameObject.AddComponent<Button>().onClick.AddListener(Open);
 
         // 보고서 보기 화면
         viewer = NewRect("ReportViewer", root.transform).gameObject;
@@ -93,6 +87,9 @@ public class CaseReportHUD : MonoBehaviour
             recordingView.SetActive(false);
         }
         viewer.SetActive(false);
+        deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
+        folders = new DeductionEntryUI(transform, OpenDeduction, Open, ToggleRequest, icon);
+        activeHud = this;
     }
 
     [SerializeField] Texture2D recording;
@@ -117,37 +114,90 @@ public class CaseReportHUD : MonoBehaviour
 
     void Update()
     {
-        if (!IsOpen || !Input_EscDown()) return;
-        if (recordingView != null && recordingView.activeSelf) CloseRecording();
-        else Close();
+        var keyboard = UnityEngine.InputSystem.Keyboard.current;
+        if (keyboard?.escapeKey.wasPressedThisFrame == true)
+        {
+            if (recordingView != null && recordingView.activeSelf) CloseRecording();
+            else if (viewer.activeSelf) Close();
+            else deduction.Close();
+        }
+        if (!deduction.IsRequestOpen && keyboard?.f8Key.wasPressedThisFrame == true)
+            OpenDeduction();
+        RefreshMenu();
     }
 
-    static bool Input_EscDown()
+    bool CanOpenMenu => !viewer.activeSelf && !MailApp.IsOpen && !PhotoViewer.IsShowing && !DialogueTarget.IsTalking;
+
+    void OpenDeduction()
     {
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        return kb != null && kb.escapeKey.wasPressedThisFrame;
+        if (!CanOpenMenu) return;
+        deduction.Open();
+        deduction.ShowDeduction();
+        RefreshMenu();
+    }
+
+    void ToggleRequest()
+    {
+        if (!CanOpenMenu) return;
+        if (deduction.IsRequestOpen)
+            deduction.Close();
+        else
+        {
+            deduction.Open();
+            deduction.ShowRequest();
+        }
+        RefreshMenu();
     }
 
     void Open()
     {
-        if (IsOpen || MailApp.IsOpen || PhotoViewer.IsShowing || DialogueTarget.IsTalking) return;
-        IsOpen = true;
+        if (!CanOpenMenu) return;
+        deduction.Close();
         viewer.SetActive(true);
-        walker = FindFirstObjectByType<FirstPersonWalker>(); if (walker != null) walker.enabled = false;
-        var joy = FindFirstObjectByType<VirtualJoystick>(FindObjectsInactive.Include);
-        controls = joy != null ? joy.GetComponentInParent<Canvas>(true)?.rootCanvas : null;
-        if (controls != null) controls.enabled = false;
+        RefreshMenu();
     }
 
     void Close()
     {
-        if (!IsOpen) return;
         CloseRecording();
         viewer.SetActive(false);
+        RefreshMenu();
+    }
+
+    void RefreshMenu()
+    {
+        folders.SetVisible(CanOpenMenu, Application.isMobilePlatform, deduction.IsOpen, deduction.IsRequestOpen);
+        if (IsOpen == controlsPaused) return;
+        if (IsOpen)
+        {
+            var player = FindFirstObjectByType<FirstPersonWalker>();
+            walker = player && player.enabled ? player : null;
+            if (walker) walker.enabled = false;
+            var joystick = FindFirstObjectByType<VirtualJoystick>(FindObjectsInactive.Include);
+            var canvas = joystick ? joystick.GetComponentInParent<Canvas>(true)?.rootCanvas : null;
+            controls = canvas && canvas.enabled ? canvas : null;
+            if (controls) controls.enabled = false;
+            controlsPaused = true;
+            return;
+        }
+        RestoreControls();
+    }
+
+    void RestoreControls()
+    {
+        if (!controlsPaused) return;
         var look = FindFirstObjectByType<TouchLookArea>(); if (look != null) look.ConsumeDelta();
         if (controls != null) controls.enabled = true;
         if (walker != null) walker.enabled = true;
-        IsOpen = false;
+        controlsPaused = false;
+    }
+
+    void OnDisable()
+    {
+        if (viewer) viewer.SetActive(false);
+        if (deduction) deduction.Close();
+        folders?.SetVisible(false, false);
+        RestoreControls();
     }
 
     static RectTransform NewRect(string name, Transform parent)
