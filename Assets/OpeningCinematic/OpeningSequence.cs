@@ -102,7 +102,7 @@ public sealed class OpeningSequence : MonoBehaviour
             "OpeningCaseImages/RadioStudio", FirstPersonDetective.RadioScenePath),
         ("03. 복도의 목격자",
             "복도에서 포착된 인물이 서류 봉투를 들고 사라졌다.\n사진에 찍힌 시각부터 확인해 보자.",
-            "DocumentData/stalker_01", TeamGameScenePath),
+            "OpeningCaseImages/TeamGame", TeamGameScenePath),
     };
     int caseBriefingIndex;
     Texture2D caseNotebookBackground;
