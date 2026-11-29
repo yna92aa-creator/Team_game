@@ -130,7 +130,8 @@ public sealed class OpeningSequence : MonoBehaviour
     double previousTime = -1;
     bool ready, waitingForTitleClick;
     readonly List<Material> temporaryMaterials = new List<Material>();
-    readonly List<Behaviour> suspendedOutputs = new List<Behaviour>();
+    readonly List<GameObject> suspendedSceneRoots = new List<GameObject>();
+    Scene previousActiveScene;
 
     void OnEnable()
     {
@@ -140,7 +141,7 @@ public sealed class OpeningSequence : MonoBehaviour
             musicSource.UnPause();
         }
         if (ready)
-            SuspendOtherSceneOutputs();
+            IsolateOpeningScene();
     }
 
     void OnDisable()
@@ -149,28 +150,44 @@ public sealed class OpeningSequence : MonoBehaviour
             caseSceneLoad.allowSceneActivation = true;
         if (musicSource)
             musicSource.Pause();
-        foreach (var output in suspendedOutputs)
-            if (output)
-                output.enabled = true;
-        suspendedOutputs.Clear();
+
+        // The case loads in Single mode and unloads these scenes with the opening.
+        if (caseSceneLoad == null)
+        {
+            if (previousActiveScene.IsValid() && previousActiveScene.isLoaded)
+                SceneManager.SetActiveScene(previousActiveScene);
+
+            foreach (var root in suspendedSceneRoots)
+                if (root)
+                    root.SetActive(true);
+        }
+
+        suspendedSceneRoots.Clear();
+        previousActiveScene = default;
     }
 
-    void SuspendOtherSceneOutputs()
+    void IsolateOpeningScene()
     {
-        foreach (var camera in FindObjectsByType<Camera>())
-            if (camera.enabled && camera.gameObject.scene != gameObject.scene &&
-                camera.targetDisplay == outputCamera.targetDisplay && !camera.targetTexture)
-            {
-                camera.enabled = false;
-                suspendedOutputs.Add(camera);
-            }
+        var openingScene = gameObject.scene;
+        var activeScene = SceneManager.GetActiveScene();
+        if (activeScene != openingScene && SceneManager.SetActiveScene(openingScene))
+            previousActiveScene = activeScene;
 
-        foreach (var listener in FindObjectsByType<AudioListener>())
-            if (listener.enabled && listener.gameObject.scene != gameObject.scene)
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            var scene = SceneManager.GetSceneAt(i);
+            if (!scene.isLoaded || scene == openingScene)
+                continue;
+
+            foreach (var root in scene.GetRootGameObjects())
             {
-                listener.enabled = false;
-                suspendedOutputs.Add(listener);
+                if (!root.activeSelf)
+                    continue;
+
+                suspendedSceneRoots.Add(root);
+                root.SetActive(false);
             }
+        }
     }
 
     void Start()
@@ -182,7 +199,7 @@ public sealed class OpeningSequence : MonoBehaviour
             return;
         }
 
-        SuspendOtherSceneOutputs();
+        IsolateOpeningScene();
         PrepareWalkTiming();
         CreateCameraRig();
         CreateFocus();
