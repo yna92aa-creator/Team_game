@@ -6,19 +6,15 @@ using System.Linq;
 public sealed class CausalEvaluationResult
 {
     public CriterionResult[] criteria;
-    public string[] contradictions;
-    public string feedback;
 
     public bool TryValidate(CaseAnswerData data, out Dictionary<string, int> scores)
     {
         scores = new Dictionary<string, int>();
-        if (criteria == null || criteria.Length != data.criteria.Length || contradictions == null
-            || contradictions.Any(x => x == null) || string.IsNullOrWhiteSpace(feedback)) return false;
+        if (criteria == null || criteria.Length != data.criteria.Length) return false;
         var expected = new HashSet<string>(data.criteria.Select(x => x.id));
         foreach (var item in criteria)
         {
-            if (item == null || !expected.Remove(item.id) || !IsScore(item.score)
-                || string.IsNullOrWhiteSpace(item.reason)) return false;
+            if (item == null || !expected.Remove(item.id) || !IsScore(item.score)) return false;
             scores.Add(item.id, item.score);
         }
         return true;
@@ -30,6 +26,6 @@ public sealed class CausalEvaluationResult
 [Serializable]
 public sealed class CriterionResult
 {
-    public string id, reason;
+    public string id;
     public int score;
 }

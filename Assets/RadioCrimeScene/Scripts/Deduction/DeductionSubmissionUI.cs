@@ -36,6 +36,7 @@ sealed class DeductionSubmissionUI : IDisposable
     readonly Button submit;
     readonly ToggleGroup suspects;
     readonly DeductionResultUI result;
+    RawImage reportPhoto;
     internal static readonly Color Ink = new Color32(238, 235, 224, 255);
     internal static readonly Color Muted = new Color32(173, 180, 169, 255);
     internal static readonly Color Accent = new Color32(218, 174, 133, 255);
@@ -128,7 +129,7 @@ sealed class DeductionSubmissionUI : IDisposable
         resultPage = FramedBox("Result", sheet, .039f, .05f, .961f, .857f, Panel, Rim);
         result = new DeductionResultUI(this, resultPage);
         MakeButton(resultPage, "다시 추리하기", 0.73f, 0.05f, 0.96f, 0.15f, Show);
-        reportPage = Box("Case report", root.transform, 0, 0, 1, 1, Color.white);
+        reportPage = BuildRadioReport(onResumeInvestigation);
         requestPage = BuildRequestPage(onResumeInvestigation, scenePath);
         root.SetActive(false);
     }
@@ -151,7 +152,11 @@ sealed class DeductionSubmissionUI : IDisposable
     }
 
     public void ShowDeduction() => SelectPage(sheet);
-    public void ShowReport() => SelectPage(reportPage);
+    public void ShowReport()
+    {
+        StudioSceneEvidence.CaptureReportPhoto(reportPhoto);
+        SelectPage(reportPage);
+    }
     public void ShowRequest() => SelectPage(requestPage);
     public bool IsDeductionVisible => sheet.gameObject.activeSelf;
     public bool IsRequestVisible => requestPage.gameObject.activeSelf;
@@ -167,6 +172,92 @@ sealed class DeductionSubmissionUI : IDisposable
         sheet.gameObject.SetActive(page == sheet);
         reportPage.gameObject.SetActive(page == reportPage);
         requestPage.gameObject.SetActive(page == requestPage);
+    }
+
+    RectTransform BuildRadioReport(Action close)
+    {
+        var backdrop = Box("Case report", root.transform, 0, 0, 1, 1, new Color32(20, 17, 15, 245));
+        var dismiss = backdrop.gameObject.AddComponent<Button>();
+        dismiss.transition = Selectable.Transition.None;
+        dismiss.onClick.AddListener(() => close());
+        var reportArea = Rect("Report area", backdrop, .04f, .055f, .96f, .93f);
+        var spread = Rect("Report spread", reportArea, 0, 0, 1, 1);
+        var fit = spread.gameObject.AddComponent<AspectRatioFitter>();
+        fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        fit.aspectRatio = 1.5f;
+        var cover = Rect("Open file folder", spread, 0, 0, 1, 1);
+        var coverImage = cover.gameObject.AddComponent<RawImage>();
+        coverImage.texture = Resources.Load<Texture2D>("CaseReport");
+        var coverClick = cover.gameObject.AddComponent<Button>();
+        coverClick.transition = Selectable.Transition.None;
+        var paper = new Color32(245, 220, 204, 255);
+        var ink = new Color32(46, 33, 25, 255);
+        var line = new Color32(152, 126, 103, 255);
+        // 기존 표지의 클립, 종이 가장자리, 접힌 부분과 테이프 메모를 살리고 안쪽 자료만 덮는다.
+        Box("Left writing area", cover, .074f, .059f, .488f, .821f, paper);
+        Box("Right writing area", cover, .521f, .207f, .928f, .908f, new Color32(247, 223, 208, 255));
+        var left = Rect("Left page", cover, .072f, .063f, .487f, .925f);
+        var right = Rect("Right page", cover, .524f, .063f, .925f, .927f);
+
+        TMP_Text Print(Transform parent, string text, float l, float b, float r, float t, int size,
+            bool bold = false, Color? color = null, TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft)
+        {
+            var label = Label(parent, text, l, b, r, t, size, align);
+            label.font = KoreanFont;
+            label.color = color ?? ink;
+            label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 10f;
+            label.fontSizeMax = size;
+            return label;
+        }
+
+        void Section(RectTransform page, string text, float top)
+        {
+            Box("Section marker", page, .065f, top - .035f, .088f, top - .011f, ink);
+            Print(page, text, .109f, top - .050f, .945f, top + .005f, 21, true);
+            Box("Section rule", page, .065f, top - .054f, .945f, top - .052f, line);
+        }
+
+        void Row(RectTransform page, string label, string value, float top)
+        {
+            Box("Field label fill", page, .066f, top - .055f, .33f, top, new Color32(231, 204, 177, 255));
+            Box("Field rule", page, .066f, top - .055f, .945f, top - .053f, line);
+            Print(page, label, .08f, top - .053f, .322f, top, 16, true);
+            Print(page, value, .354f, top - .053f, .94f, top, 17);
+        }
+
+        Print(left, "사건보고서", .136f, .885f, .50f, .955f, 29, true, paper);
+        Print(left, "비 오는 밤의 라디오", .51f, .885f, .95f, .955f, 18, false, paper, TextAlignmentOptions.MidlineRight);
+        Section(left, "사건 개요", .849f);
+        Row(left, "사건 일자", "2026년 11월 24일(화)", .778f);
+        Row(left, "발견 장소", "한빛방송 라디오 스튜디오", .723f);
+        Row(left, "피해자", "서도윤", .668f);
+        Row(left, "직업", "라디오 메인 DJ", .613f);
+        Section(left, "발견 경위", .525f);
+        Print(left, "21:25 방송이 끝난 뒤에도 서도윤이 나오지 않자 오승재 PD가 마스터키로 문을 열었다. 먼저 들어간 강유찬이 콘솔 옆에 쓰러진 서도윤을 발견했다.",
+            .072f, .306f, .933f, .46f, 17, align: TextAlignmentOptions.TopLeft);
+        Section(left, "현장 사진", .294f);
+        var photoFrame = Box("Photo frame", left, .07f, .046f, .53f, .226f, new Color32(255, 246, 227, 255));
+        reportPhoto = Rect("DJ room photo", photoFrame, .042f, .09f, .958f, .94f).gameObject.AddComponent<RawImage>();
+        reportPhoto.raycastTarget = false;
+        Print(left, "한빛방송 DJ룸\n노란색 표시 · 시신 발견 위치", .57f, .066f, .938f, .21f, 17, true);
+
+        Section(right, "초동 확인 사항", .952f);
+        Print(right, "• 발견 시각은 21:25. 사망 시각은 조사 중.\n• 당시 스튜디오 출입 경위를 확인 중.",
+            .078f, .752f, .931f, .882f, 17, align: TextAlignmentOptions.TopLeft);
+        Section(right, "현장 관계자", .753f);
+        Row(right, "강유찬", "전 서브 DJ · 최초 발견자", .683f);
+        Row(right, "오승재", "담당 PD · 스튜디오 문 개방", .628f);
+        Row(right, "양명진 / 문소희", "프로그램 제작 작가", .573f);
+        Section(right, "최초 발견자 진술", .483f);
+        FramedBox("Statement", right, .067f, .232f, .943f, .413f, new Color32(251, 238, 219, 255), line);
+        Print(right, "“방송 끝날 때까지 주차장에서 기다렸습니다.\n답장이 없어서 올라왔어요.”",
+            .095f, .266f, .914f, .383f, 18);
+        Section(right, "추가 확인 자료", .201f);
+        Print(right, "방송 송출 기록 및 스튜디오 층 출입 기록", .109f, .061f, .909f, .136f, 16, true);
+        MakeButton(backdrop, "닫기", .9f, .934f, .98f, .982f, close);
+        return backdrop;
     }
 
     RectTransform BuildRequestPage(Action onResumeInvestigation, string scenePath)
@@ -228,6 +319,7 @@ sealed class DeductionSubmissionUI : IDisposable
 
     public void Dispose()
     {
+        if (reportPhoto && reportPhoto.texture) Object.Destroy(reportPhoto.texture);
         Object.Destroy(root);
         if (ownedEventSystem != null) Object.Destroy(ownedEventSystem);
     }

@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -11,6 +13,8 @@ using UnityEngine.SceneManagement;
 public class PhotoZoom : MonoBehaviour
 {
     static readonly Regex PhotoMaterialName = new Regex(@"^Photo_", RegexOptions.IgnoreCase);
+    const string WetHandkerchiefName = "Soheui_WetHandkerchief";
+    internal bool IsWetHandkerchief => gameObject.name == WetHandkerchiefName;
 
     public static PhotoZoom Current { get; private set; }      // 지금 확대해서 보고 있는 사진 (없으면 null)
     public static bool IsOpen => Current != null;
@@ -40,6 +44,7 @@ public class PhotoZoom : MonoBehaviour
     const float AnimTime = 0.22f;
 
     Renderer _renderer;
+    RenderTexture _handkerchiefPreview;
     float _openTime;
     int _openFrame;
     Rect _startRect;
@@ -64,11 +69,16 @@ public class PhotoZoom : MonoBehaviour
 
     static void SetupScene(Scene scene)
     {
-        if (scene.path == OpeningSequence.TeamGameScenePath) return;
         foreach (var root in scene.GetRootGameObjects())
         foreach (var r in root.GetComponentsInChildren<Renderer>(true))
         {
             if (r.GetComponent<PhotoZoom>() != null) continue;
+            if (r.name == WetHandkerchiefName)
+            {
+                r.gameObject.AddComponent<PhotoZoom>();
+                continue;
+            }
+            if (scene.path == OpeningSequence.TeamGameScenePath) continue;
             var tex = FindPhotoTexture(r);
             if (tex == null) continue;
             var pz = r.gameObject.AddComponent<PhotoZoom>();
@@ -100,19 +110,53 @@ public class PhotoZoom : MonoBehaviour
     void OnDestroy()
     {
         if (Current == this) Current = null;
+        if (_handkerchiefPreview != null) Destroy(_handkerchiefPreview);
     }
 
     // ───────────────────────── 열기 / 닫기 ─────────────────────────
 
     public void Open()
     {
-        if (IsOpen || photo == null) return;
+        if (IsOpen) return;
+        if (IsWetHandkerchief && photo == null) CaptureHandkerchief();
+        if (photo == null) return;
         FirstPersonDetective.PlayInteractionSound("ItemPickup");
         Current = this;
         _openTime = Time.unscaledTime;
         _openFrame = Time.frameCount;
         _startRect = ScreenRectOfObject();
         if (FirstPersonDetective.Instance != null) FirstPersonDetective.Instance.enabled = false; // 보는 동안 이동/시점 정지
+    }
+
+    void CaptureHandkerchief()
+    {
+        Bounds bounds = _renderer.bounds;
+        var previewCamera = new GameObject("Handkerchief preview camera").AddComponent<Camera>();
+        previewCamera.enabled = false;
+        previewCamera.clearFlags = CameraClearFlags.SolidColor;
+        previewCamera.backgroundColor = new Color32(40, 36, 32, 255);
+        previewCamera.orthographic = true;
+        previewCamera.aspect = 1f;
+        previewCamera.orthographicSize = Mathf.Max(bounds.extents.x, bounds.extents.z, .025f) * 1.35f;
+        previewCamera.nearClipPlane = .01f;
+        previewCamera.farClipPlane = bounds.size.y + .25f;
+        previewCamera.transform.SetPositionAndRotation(
+            new Vector3(bounds.center.x, bounds.max.y + .15f, bounds.center.z),
+            Quaternion.Euler(90f, 0f, 0f));
+
+        var preview = new RenderTexture(768, 768, 24) { name = "Wet handkerchief close-up" };
+        var request = new UniversalRenderPipeline.SingleCameraRequest { destination = preview };
+        if (RenderPipeline.SupportsRenderRequest(previewCamera, request))
+        {
+            RenderPipeline.SubmitRenderRequest(previewCamera, request);
+            _handkerchiefPreview = preview;
+            photo = preview;
+        }
+        else
+        {
+            Destroy(preview);
+        }
+        Destroy(previewCamera.gameObject);
     }
 
     public void Close()

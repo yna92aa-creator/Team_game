@@ -733,10 +733,11 @@ public class FirstPersonDetective : MonoBehaviour
                 return null;
             return MobileTouchControls.Active ? "휴대폰 보기" : "휴대폰 보기 [E]";
         }
-        if (c.GetComponentInParent<DocumentClickTarget>() != null) return "서류 읽기";
+        if (c.GetComponentInParent<DocumentClickTarget>() != null) return "조사하기";
         var pc = c.GetComponentInParent<PCClickTarget>();
         if (pc != null) return pc.CanPlugUsb ? "USB 꽂기" : "모니터 보기";
-        if (c.GetComponentInParent<PhotoZoom>() != null) return "사진 보기";
+        var photo = c.GetComponentInParent<PhotoZoom>();
+        if (photo != null) return photo.IsWetHandkerchief ? "젖은 손수건 살펴보기" : "사진 보기";
         if (c.GetComponentInParent<RFIDUsbTarget>() != null) return "USB 챙기기";
         var o = c.GetComponentInParent<Openable>();
         if (o != null) return $"{o.KindName} {(o.isOpen ? "닫기" : "열기")}";

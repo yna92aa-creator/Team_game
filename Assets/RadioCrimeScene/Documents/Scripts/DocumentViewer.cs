@@ -248,43 +248,20 @@ public partial class DocumentViewer : MonoBehaviour
         Begin(1180, new Color32(252, 251, 246, 255), font, 60);
         ApprovalBox(PdC);
         T("비 오는 밤의 라디오  큐시트", 44, TextAnchor.MiddleLeft, true, gap: 10);
-        T("방송일 :  2026년 11월 24일 (화)", 26, gap: 4);
+        T("방송일 :  2026년 11월 24일 (화)      방송 시간 :  20:00 ~ 21:25", 26, gap: 4);
         T($"작성 :  {WriterB}", 26, gap: 22);
-
-        var entries = BroadcastLog.Load()?.entries;
-        if (entries == null || entries.Length == 0)
+        Table(new[] { 140f, 320f, 640f }, new[] { "시각", "코너", "내용" }, new[]
         {
-            T("큐시트 내용을 불러올 수 없습니다.", 24);
-            End();
-            return;
-        }
-
-        string start = entries[0].time.Substring(0, 5);
-        string end = entries[entries.Length - 1].time.Substring(0, 5);
-        T($"방송 시간 :  {start} ~ {end}", 26, gap: 12);
-        T("※ 이번 주는 음악 특집으로 청취자 문자 코너를 쉽니다.", 24, color: Gray, gap: 12);
-        Table(new[] { 160f, 230f, 670f }, new[] { "시각", "편성 메모", "내용" }, new[]
-        {
+            new[] { "20:00", "오프닝", "DJ 오프닝 멘트" },
+            new[] { "20:04", "음악 특집 1부", "비 오는 날 듣기 좋은 노래" },
+            new[] { "20:28", "협찬 고지", "한결건설" },
+            new[] { "20:30", "2부 오프닝", "오늘의 날씨 멘트" },
+            new[] { "20:58", "광고", "" },
+            new[] { "21:00", "음악 특집 3부", "90년대 라디오 명곡" },
             new[] { "21:10", "DJ 재량 (5분)", "DJ 요청 - 비워 둘 것" },
-        }, 0, 24);
-
-        var rows = new string[entries.Length][];
-        for (int i = 0; i < entries.Length; i++)
-        {
-            var entry = entries[i];
-            string section = entry.type switch
-            {
-                "DJ" => "DJ 멘트",
-                "MUSIC" => "음악",
-                "STATION" => "식별음",
-                "AD" => "광고·협찬",
-                "SYSTEM" => "송출",
-                _ => entry.type,
-            };
-            rows[i] = new[] { entry.time, section, entry.text };
-        }
-        scrollable = true;
-        Table(new[] { 150f, 150f, 760f }, new[] { "시각", "구분", "방송 내용" }, rows, -1, 24);
+            new[] { "21:15", "클로징", "협찬 고지 (한결건설)" },
+        }, 6, 24);
+        T("※ 이번 주는 음악 특집으로 청취자 문자 코너를 쉽니다.", 24, color: Gray, gap: 0);
         End();
     }
 

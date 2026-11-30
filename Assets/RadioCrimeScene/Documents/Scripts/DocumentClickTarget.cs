@@ -80,6 +80,8 @@ public class DocumentClickTarget : MonoBehaviour
                     var target = t.GetComponent<DocumentClickTarget>();
                     if (target == null) target = t.gameObject.AddComponent<DocumentClickTarget>();
                     target.docId = docId;
+                    if (docId == DocumentViewer.StudioBrokenUSB)
+                        StudioSceneEvidence.EnsureBodyMarker(t);
                     found.Add(t.name);
                     matched.Add(objectName);
                 }
