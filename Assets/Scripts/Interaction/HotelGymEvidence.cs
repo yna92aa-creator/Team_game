@@ -55,6 +55,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
         MeshRenderer floor = null;
         Transform entrance = null;
         MeshCollider ground = null;
+        MeshCollider walkableGround = null;
         foreach (var filter in cafe.GetComponentsInChildren<MeshFilter>())
         {
             if (!filter.sharedMesh) continue;
@@ -67,6 +68,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
                 case "MainFloor": floor = filter.GetComponent<MeshRenderer>(); break;
                 case "MainDoorFrame": entrance = filter.transform; break;
                 case "Ground_Out": ground = collider; break;
+                case "Ground_Walk": walkableGround = collider; break;
                 case "MainDoor_1":
                 case "SubDoor_1":
                 case "SubDoor_2":
@@ -80,6 +82,10 @@ public sealed class HotelGymEvidence : MonoBehaviour
             if (index >= 0)
                 filter.gameObject.AddComponent<HotelGymClue>().Initialize(this, index);
         }
+
+        walker.SetWalkableSurface(walkableGround);
+        if (!walkableGround)
+            Debug.LogError("The hotel scene is missing the Ground_Walk mesh.", this);
 
         if (!floor || !entrance) return;
         Vector3 outward = Vector3.ProjectOnPlane(entrance.position - floor.bounds.center, Vector3.up);

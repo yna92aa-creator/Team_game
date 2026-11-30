@@ -54,6 +54,7 @@ public class FirstPersonWalker : MonoBehaviour
     GUIStyle mouseHint;
     AudioSource walkingAudio;
     bool walkingThisFrame, walkingAudioStarted;
+    Collider walkableSurface;
 
     internal static bool UsesDesktopMouse
     {
@@ -94,6 +95,8 @@ public class FirstPersonWalker : MonoBehaviour
         Cursor.lockState = captured ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !captured;
     }
+
+    internal void SetWalkableSurface(Collider surface) => walkableSurface = surface;
 
     void LateUpdate() =>
         FirstPersonDetective.UpdateWalkingAudio(walkingAudio, walkingThisFrame, ref walkingAudioStarted);
@@ -180,12 +183,39 @@ public class FirstPersonWalker : MonoBehaviour
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
         verticalVelocity += gravity * Time.deltaTime;
 
+        Vector3 horizontalStep = velocity * Time.deltaTime;
+        if (walkableSurface != null && horizontalStep.sqrMagnitude > 0f)
+            horizontalStep = ConstrainToWalkable(horizontalStep);
+
         Vector3 previousPosition = transform.position;
-        controller.Move((velocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+        controller.Move(horizontalStep + Vector3.up * (verticalVelocity * Time.deltaTime));
         Vector3 displacement = transform.position - previousPosition;
         displacement.y = 0f;
         walkingThisFrame = controller.isGrounded && Vector3.Dot(displacement, target.normalized) > .00001f;
     }
+
+    Vector3 ConstrainToWalkable(Vector3 step)
+    {
+        Vector3 allowed = Vector3.zero;
+        Vector3 alongX = new Vector3(step.x, 0f, 0f);
+        Vector3 alongZ = new Vector3(0f, 0f, step.z);
+        if (CanStandOnWalkable(transform.position + alongX)) allowed += alongX;
+        if (CanStandOnWalkable(transform.position + allowed + alongZ)) allowed += alongZ;
+        return allowed;
+    }
+
+    bool CanStandOnWalkable(Vector3 position)
+    {
+        float radius = controller.radius * 0.85f;
+        return IsWalkableAt(position) &&
+               IsWalkableAt(position + Vector3.right * radius) &&
+               IsWalkableAt(position - Vector3.right * radius) &&
+               IsWalkableAt(position + Vector3.forward * radius) &&
+               IsWalkableAt(position - Vector3.forward * radius);
+    }
+
+    bool IsWalkableAt(Vector3 position) =>
+        walkableSurface.Raycast(new Ray(position + Vector3.up * 2f, Vector3.down), out _, 5f);
 
     void OnGUI()
     {
