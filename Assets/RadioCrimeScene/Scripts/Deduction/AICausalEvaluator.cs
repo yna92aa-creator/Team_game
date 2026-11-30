@@ -7,10 +7,12 @@ using UnityEngine.Networking;
 
 public static class AICausalEvaluator
 {
-    public static UnityWebRequest Create(string endpoint, PlayerAnswer answer, int timeout)
+    public static UnityWebRequest Create(string endpoint, PlayerAnswer answer, CaseAnswerData data, int timeout)
     {
+        var payload = JObject.FromObject(answer);
+        payload["rubric"] = JObject.FromObject(new { criteria = data.criteria, keywords = data.keywords });
         var request = new UnityWebRequest(endpoint, UnityWebRequest.kHttpVerbPOST);
-        request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(answer)));
+        request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(payload.ToString(Formatting.None)));
         request.downloadHandler = new DownloadHandlerBuffer();
         request.SetRequestHeader("Content-Type", "application/json");
         request.timeout = timeout;

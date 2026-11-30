@@ -125,6 +125,9 @@ public class DrawerAutoSetup : MonoBehaviour
                 openables.Add(door);
             }
             AddColliders(t);
+            // 책상 3 서랍은 모델에서 아래부터 번호가 붙는다.
+            if (t.name == "책상 3 서랍 1" && t.TryGetComponent<DrawerToggle>(out var writerDrawer))
+                DocumentClickTarget.PlaceWriterResignation(writerDrawer, bounds, FindDrawerFloor(t, bounds));
         }
 
         if (openables.Count == 0)
@@ -447,6 +450,38 @@ public class DrawerAutoSetup : MonoBehaviour
             if (r.GetComponent<Collider>() != null) continue;
             r.gameObject.AddComponent<BoxCollider>(); // MeshFilter 가 있으면 메시 크기에 자동으로 맞춰짐
         }
+    }
+
+    // 서랍 메시에서 가운데 바로 아래의 위를 향한 면(서랍 바닥) 높이. 못 찾으면 서랍 밑면 + 2cm
+    internal static float FindDrawerFloor(Transform drawer, Bounds db)
+    {
+        float fallback = db.min.y + 0.02f;
+        var mf = drawer.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) return fallback;
+
+        var mesh = mf.sharedMesh;
+        var verts = mesh.vertices;
+        var tris = mesh.triangles;
+        var p = new Vector2(db.center.x, db.center.z);
+        float best = float.NegativeInfinity;
+        for (int k = 0; k + 2 < tris.Length; k += 3)
+        {
+            Vector3 a = drawer.TransformPoint(verts[tris[k]]);
+            Vector3 b = drawer.TransformPoint(verts[tris[k + 1]]);
+            Vector3 c = drawer.TransformPoint(verts[tris[k + 2]]);
+            Vector3 n = Vector3.Cross(b - a, c - a);
+            if (n.sqrMagnitude < 1e-12f || Mathf.Abs(n.normalized.y) < 0.9f) continue;   // 수평면만
+            Vector2 A = new Vector2(a.x, a.z), B = new Vector2(b.x, b.z), C = new Vector2(c.x, c.z);
+            float d = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
+            if (Mathf.Abs(d) < 1e-12f) continue;
+            float l1 = ((B.y - C.y) * (p.x - C.x) + (C.x - B.x) * (p.y - C.y)) / d;
+            float l2 = ((C.y - A.y) * (p.x - C.x) + (A.x - C.x) * (p.y - C.y)) / d;
+            float l3 = 1f - l1 - l2;
+            if (l1 < 0f || l2 < 0f || l3 < 0f) continue;
+            float yy = l1 * a.y + l2 * b.y + l3 * c.y;
+            if (yy < db.center.y && yy > best) best = yy;   // 서랍 높이의 아래쪽 절반에서 가장 높은 면 = 안쪽 바닥
+        }
+        return float.IsNegativeInfinity(best) ? fallback : best;
     }
 
     static bool TryGetBounds(Transform t, out Bounds bounds, Transform exclude = null)

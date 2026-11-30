@@ -124,6 +124,7 @@ public sealed class OpeningSequence : MonoBehaviour
     const string DetectiveLine = "오늘도 출근했군. 오늘 너가 맡은 사건들의 사건보고서다. 내가 할 일이 없게 최대한 일을 마무리하고 와주게.  기대하겠네";
     const float TitleZoomSeconds = 1.32f;
     const double OpeningPlaybackSpeed = 1.25;
+    const float DoorSwingStart = .33f;
     const float OpeningMusicFadeSeconds = 1f;
     const float PlaqueStopSeconds = 3.3345f;
     const float PlaqueLookSeconds = 2.125f;
@@ -740,7 +741,7 @@ public sealed class OpeningSequence : MonoBehaviour
             FrameDeskGaze(stage, progress, elapsed, ref position, ref rotation);
         eye.SetPositionAndRotation(position, rotation);
 
-        float opening = stage > 3 ? 1 : stage == 3 ? Ease(.33f, .73f, progress) : 0;
+        float opening = stage > 3 ? 1 : stage == 3 ? Ease(DoorSwingStart, .73f, progress) : 0;
         door.rotation = Quaternion.AngleAxis(99f * opening, Vector3.up) * closedDoor;
         float turning = stage == 3 ? Ease(.18f, .35f, progress) * (1 - Ease(.51f, .72f, progress)) : 0;
         handle.localRotation = restingHandle * Quaternion.AngleAxis(-16f * turning, Vector3.forward);
@@ -963,19 +964,19 @@ public sealed class OpeningSequence : MonoBehaviour
                     Cue(start + stepTime, time, footstepClip, onFootstep);
                 }
             if (i == 3)
-                Cue(start + .34 * beat.seconds, time, doorClip, onDoor);
+                Cue(start + DoorSwingStart * beatSeconds[i], time, doorClip, onDoor, openingMusicVolume);
             if (i == 7)
                 Cue(start + .24 * beat.seconds, time, paperClip, onPaper);
             start += beatSeconds[i];
         }
     }
 
-    void Cue(double trigger, double time, AudioClip clip, UnityEvent callback)
+    void Cue(double trigger, double time, AudioClip clip, UnityEvent callback, float volume = 1f)
     {
         if (trigger <= previousTime || trigger > time)
             return;
         if (clip)
-            audioSource.PlayOneShot(clip);
+            audioSource.PlayOneShot(clip, volume);
         callback?.Invoke();
     }
 

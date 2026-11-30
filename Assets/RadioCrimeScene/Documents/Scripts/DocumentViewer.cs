@@ -236,6 +236,7 @@ public partial class DocumentViewer : MonoBehaviour
         Rule(dashed: true);
         Row("합계", "2,200원", 30, true);
         Row("결제", "신용카드", 26);
+        Row("카드", "****-****-****-1182", 26);
         Rule(dashed: true);
         T("교환·환불은 영수증 지참 시 7일 이내", 22, TextAnchor.MiddleCenter, color: Gray, gap: 0);
         End();

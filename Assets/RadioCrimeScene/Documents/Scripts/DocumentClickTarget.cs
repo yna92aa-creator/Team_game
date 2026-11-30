@@ -18,6 +18,7 @@ public class DocumentClickTarget : MonoBehaviour
         ("C_Drawer3_Resignation",   DocumentViewer.Resignation),      // 오승재 서랍 3
         ("B_CueSheet",              DocumentViewer.TodayCueSheet),    // 양명진 책상 위 오늘 큐시트
         ("Trash_Paper_1",           DocumentViewer.StoreReceipt),     // 양명진 휴지통 속 사내 1층 편의점 영수증
+        ("trash",                   DocumentViewer.StoreReceipt),     // 휴지통 본체를 눌러도 같은 영수증을 연다
         ("B_Drawer1_CardHolder",    DocumentViewer.BusinessCards),    // 양명진 서랍 1 명함꽂이
         ("B_Drawer2_OldCueSheets",  DocumentViewer.OldCueSheet),      // 양명진 서랍 2 지난 큐시트 (5/20)
         ("SubDJ_TerminationNotice", DocumentViewer.SubDJTermination), // 구석방 짐 상자 위 계약 해지 통보서
@@ -30,7 +31,7 @@ public class DocumentClickTarget : MonoBehaviour
         ("Studio_Scrapbook",        DocumentViewer.StudioScrapbook),
         ("Studio_ListenerReport",   DocumentViewer.StudioListenerReport),
         ("Studio_Archive_0520",     DocumentViewer.StudioArchive0520),
-        ("화이트보드",                DocumentViewer.WritersWhiteboard),
+        ("진행표",                    DocumentViewer.WritersWhiteboard), // 스튜디오 문 옆 화이트보드
         ("Cabinet_Binders",         DocumentViewer.WritersBinders),
     };
 
@@ -74,15 +75,11 @@ public class DocumentClickTarget : MonoBehaviour
                 foreach (var (objectName, docId) in Map)
                 {
                     // Blender 에서 다시 만들어 'C_Drawer1_Contract.001' 처럼 됐어도 찾는다
-                    if (docId == DocumentViewer.WritersWhiteboard
-                        ? !name.Contains(objectName)
-                        : name != objectName && !name.StartsWith(objectName + ".")) continue;
+                    if (name != objectName && !name.StartsWith(objectName + ".")) continue;
                     // (Unity 오브젝트는 ?? 로 비교하면 안 된다: 에디터에서 '가짜 null' 이 나올 수 있음)
                     var target = t.GetComponent<DocumentClickTarget>();
                     if (target == null) target = t.gameObject.AddComponent<DocumentClickTarget>();
                     target.docId = docId;
-                    if (docId == DocumentViewer.TodayCueSheet)
-                        AddWriterResignation(t);
                     found.Add(t.name);
                     matched.Add(objectName);
                 }
@@ -98,25 +95,23 @@ public class DocumentClickTarget : MonoBehaviour
                              "DocumentClickTarget.cs 의 Map 이름을 씬의 오브젝트 이름과 맞춰 주세요.");
     }
 
-    static void AddWriterResignation(Transform cueSheet)
+    internal static void PlaceWriterResignation(DrawerToggle drawer, Bounds bounds, float floor)
     {
         const string objectName = "B_Resignation";
-        if (cueSheet.Find(objectName) != null) return;
+        if (drawer.transform.Find(objectName) != null) return;
 
-        var renderer = cueSheet.GetComponentInChildren<Renderer>();
-        if (renderer == null) return;
-
-        if (cueSheet.GetComponentInChildren<Collider>() == null)
-            cueSheet.gameObject.AddComponent<BoxCollider>();
-
-        Bounds bounds = renderer.bounds;
+        const float thickness = 0.003f;
+        Vector3 front = drawer.openDirection.normalized;
+        Vector3 position = bounds.center + front * 0.06f;
+        position.y = floor + thickness / 2f + 0.001f;
         var paper = GameObject.CreatePrimitive(PrimitiveType.Cube);
         paper.name = objectName;
-        paper.layer = cueSheet.gameObject.layer;
-        paper.transform.position = bounds.center + Vector3.right * (bounds.extents.x + bounds.size.x * 0.45f + 0.025f);
-        paper.transform.localScale = new Vector3(bounds.size.x * 0.9f, Mathf.Max(bounds.size.y, 0.003f), bounds.size.z * 0.9f);
-        paper.transform.SetParent(cueSheet, true);
+        paper.layer = drawer.gameObject.layer;
+        paper.transform.SetPositionAndRotation(position, Quaternion.LookRotation(-front));
+        paper.transform.localScale = new Vector3(0.19f, thickness, 0.26f);
+        paper.transform.SetParent(drawer.transform, true);
         paper.AddComponent<DocumentClickTarget>().docId = DocumentViewer.WriterResignation;
+        paper.AddComponent<ClickableWhenOpen>();
     }
 
     void Start()

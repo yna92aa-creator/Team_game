@@ -711,7 +711,7 @@ MonoBehaviour:
   firstPersonWristMesh: {fileID: 0}
   openingWalkPrefab: {fileID: 919132149155446097, guid: cdb4b326419448898dd919c06236f25c, type: 3}
   footstepClip: {fileID: 0}
-  doorClip: {fileID: 0}
+  doorClip: {fileID: 8300000, guid: 71b99814bb644da694f7082e60307a49, type: 3}
   paperClip: {fileID: 0}
   onFootstep:
     m_PersistentCalls:
