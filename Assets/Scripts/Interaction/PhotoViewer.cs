@@ -433,7 +433,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
             IsShowing = true;
             LockPlayer(true);
             root.SetActive(true);
-            folderTurn = 0f;
+            folderTurn = 1f;   // show the folder already open, no cover or page-turn
             Layout();
         }
         float from = show ? 0f : 1f, to = show ? 1f : 0f;

@@ -15,8 +15,7 @@ public partial class PhotoViewer
         photoRt.GetComponent<RawImage>().enabled = false;
         folderSpread = CreateFolderImage("Open Assignment Photo", openFolderArt, new Vector2(1f, .5f));
         folderFront = CreateFolderImage("Closed Assignment Photo", closedFolderArt, new Vector2(0f, .5f));
-        folderSpread.GetComponent<Button>().onClick.AddListener(() => TurnFolder(false));
-        folderFront.GetComponent<Button>().onClick.AddListener(() => TurnFolder(true));
+        // The folder opens straight to the spread; clicking it no longer flips back to the cover.
     }
 
     RawImage CreateFolderImage(string label, Texture texture, Vector2 pivot)

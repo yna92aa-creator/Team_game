@@ -14,7 +14,7 @@ namespace PortablePhone
 
             var entries = new[]
             {
-                (contact: "아빠", when: "9월 29일 오전 08시 15분", kind: "발신"),
+                (contact: "아빠", when: "9월 29일 08시 15분", kind: "발신"),
                 (contact: "070-1234-5678", when: "9월 27일", kind: "수신거절"),
                 (contact: "민수", when: "9월 20일 17시 10분", kind: "수신"),
                 (contact: "민수", when: "9월 17일 18시 40분", kind: "발신")

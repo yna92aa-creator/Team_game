@@ -109,8 +109,9 @@ public sealed class OpeningSequence : MonoBehaviour
         "이날 정규 라디오 방송을 진행한 DJ 강도윤이 방송국에서 숨진 채 발견되었다. " +
         "현장에 남겨진 증거와 관계자들의 진술을 토대로 사건의 진상을 밝혀내라.",
             "OpeningCaseImages/RadioStudio", FirstPersonDetective.RadioScenePath),
-        ("03. 복도의 목격자",
-            "복도에서 포착된 인물이 서류 봉투를 들고 사라졌다.\n사진에 찍힌 시각부터 확인해 보자.",
+        ("03. 교수 살인사건",
+            "9년 만의 신작으로 문단에 복귀한 소설가 한지석 교수가 대학 연구실에서 숨진 채 발견되었다. " +
+            "용의자들의 증언과 현장에 남겨진 증거를 토대로 사건의 진상을 밝혀내라.",
             "OpeningCaseImages/TeamGame", TeamGameScenePath),
     };
     int caseBriefingIndex;
@@ -1347,10 +1348,11 @@ public sealed class OpeningSequence : MonoBehaviour
         caseTitle.fontSize = Mathf.Max(1, Mathf.RoundToInt(55 * fit));
         caseDescription.fontSize = Mathf.Max(1, Mathf.RoundToInt(30 * fit));
         DrawCaseText(title, briefing.Title, caseTitle, new Vector2(5, 7) * fit);
-        if (briefing.ScenePath == FirstPersonDetective.RadioScenePath)
+        // Long single-paragraph descriptions are wrapped word by word to the card width.
+        if (!briefing.Description.Contains('\n'))
         {
             if (Event.current.type == EventType.Repaint)
-                DrawRadioBriefingDescription(body, fit);
+                DrawRadioBriefingDescription(body, fit, briefing.Description);
         }
         else
         {
@@ -1385,12 +1387,12 @@ public sealed class OpeningSequence : MonoBehaviour
             caseBriefingIndex = (caseBriefingIndex + 1) % CaseBriefings.Length;
     }
 
-    void DrawRadioBriefingDescription(Rect body, float fit)
+    void DrawRadioBriefingDescription(Rect body, float fit, string description)
     {
         var content = new GUIContent();
         var line = "";
         float spacing = radioBriefingLineSpacing * fit;
-        foreach (string word in RadioOpeningDescription.Split(' '))
+        foreach (string word in description.Split(' '))
         {
             content.text = line.Length == 0 ? word : line + " " + word;
             if (line.Length > 0 && caseDescription.CalcSize(content).x > body.width)
