@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// 모습 없는 1인칭 플레이어. 조이스틱으로 걷고, 화면 드래그로 둘러봅니다.
+/// 모습 없는 1인칭 플레이어. 마우스 이동 또는 터치 드래그로 둘러봅니다.
 /// 걸을 때 머리가 살짝 위아래·좌우로 흔들려 걷는 느낌을 줍니다.
 /// 구조: Player(CharacterController + 이 스크립트) > CameraRoot > Main Camera
 /// </summary>
@@ -18,6 +18,7 @@ public class FirstPersonWalker : MonoBehaviour
 
     [Header("이동")]
     [SerializeField] float walkSpeed = 2.6f;
+    [SerializeField] float runSpeed = 3.8f;
     [Tooltip("뒤로 걸을 때 속도 배율")]
     [SerializeField, Range(0.3f, 1f)] float backwardMultiplier = 0.7f;
     [Tooltip("걷기 시작/멈출 때 부드럽게 가속하는 정도 (클수록 즉각 반응)")]
@@ -47,26 +48,96 @@ public class FirstPersonWalker : MonoBehaviour
     float yaw, pitch;
     float targetYaw, targetPitch;
     float bobTimer, bobWeight;
+    TapInteractor interactor;
+    bool captureMouse = true;
+    bool restoreMouseCapture;
+    GUIStyle mouseHint;
+
+    internal static bool UsesDesktopMouse
+    {
+        get
+        {
+#if ENABLE_INPUT_SYSTEM
+            return !Application.isMobilePlatform && Mouse.current != null;
+#else
+            return false;
+#endif
+        }
+    }
 
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        interactor = GetComponent<TapInteractor>();
         if (cameraRoot == null && Camera.main != null) cameraRoot = Camera.main.transform.parent;
         yaw = transform.eulerAngles.y;
         if (cameraRoot != null) pitch = NormalizeAngle(cameraRoot.localEulerAngles.x);
         targetYaw = yaw; targetPitch = pitch;
     }
 
-    void Update()
+    void OnEnable() => restoreMouseCapture = true;
+
+    void OnDisable()
     {
-        Look();
-        Move();
-        HeadBob();
+        if (UsesDesktopMouse) SetMouseCapture(false);
     }
 
-    void Look()
+    static void SetMouseCapture(bool captured)
     {
-        Vector2 delta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
+        Cursor.lockState = captured ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !captured;
+    }
+
+    void Update()
+    {
+        Vector2 lookDelta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
+        bool clicked = false;
+        bool run = false;
+#if ENABLE_INPUT_SYSTEM
+        if (UsesDesktopMouse)
+        {
+            if (PortablePhone.PhoneUI.IsOpen) return;
+            var mouse = Mouse.current;
+            var keyboard = Keyboard.current;
+            bool restoring = restoreMouseCapture || PortablePhone.PhoneUI.JustClosed;
+            if (restoring)
+            {
+                restoreMouseCapture = false;
+                SetMouseCapture(captureMouse);
+            }
+            else if (keyboard?.escapeKey.wasPressedThisFrame == true || Cursor.lockState != CursorLockMode.Locked)
+            {
+                captureMouse = false;
+                SetMouseCapture(false);
+            }
+
+            clicked = !restoring && mouse.leftButton.wasPressedThisFrame;
+            if (!captureMouse && clicked && !CaseReportHUD.ContainsFolder(mouse.position.ReadValue()))
+            {
+                captureMouse = true;
+                SetMouseCapture(true);
+                return;
+            }
+
+            if (!captureMouse || Cursor.lockState != CursorLockMode.Locked)
+            {
+                Move(false, false);
+                HeadBob();
+                return;
+            }
+
+            lookDelta = restoring ? Vector2.zero : mouse.delta.ReadValue();
+            run = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+        }
+#endif
+        Look(lookDelta);
+        Move(true, run);
+        HeadBob();
+        if (clicked && interactor) interactor.InteractAtCenter();
+    }
+
+    void Look(Vector2 delta)
+    {
         float scale = lookSensitivity * 1080f / Mathf.Max(1f, Screen.height);
         targetYaw += delta.x * scale;
         targetPitch = Mathf.Clamp(targetPitch - delta.y * scale, minPitch, maxPitch);
@@ -77,27 +148,59 @@ public class FirstPersonWalker : MonoBehaviour
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
     }
 
-    void Move()
+    void Move(bool allowInput, bool run)
     {
-        Vector2 input = joystick != null ? joystick.Direction : Vector2.zero;
+        bool desktop = UsesDesktopMouse;
+        Vector2 input = allowInput && !desktop && joystick != null ? joystick.Direction : Vector2.zero;
 #if ENABLE_INPUT_SYSTEM
         // 에디터 테스트용: WASD / 방향키
         var kb = Keyboard.current;
-        if (input == Vector2.zero && kb != null)
+        if (allowInput && input == Vector2.zero && kb != null)
         {
-            input.x = (kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1 : 0) - (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1 : 0);
-            input.y = (kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1 : 0) - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1 : 0);
+            input.x = (kb.dKey.isPressed || (!desktop && kb.rightArrowKey.isPressed) ? 1 : 0) - (kb.aKey.isPressed || (!desktop && kb.leftArrowKey.isPressed) ? 1 : 0);
+            input.y = (kb.wKey.isPressed || (!desktop && kb.upArrowKey.isPressed) ? 1 : 0) - (kb.sKey.isPressed || (!desktop && kb.downArrowKey.isPressed) ? 1 : 0);
             input = Vector2.ClampMagnitude(input, 1f);
         }
 #endif
-        if (input.y < 0f) input.y *= backwardMultiplier;
-        Vector3 target = (transform.right * input.x + transform.forward * input.y) * walkSpeed;
+        if (!desktop && input.y < 0f) input.y *= backwardMultiplier;
+        Vector3 target = (transform.right * input.x + transform.forward * input.y) * (run ? runSpeed : walkSpeed);
         velocity = Vector3.Lerp(velocity, target, 1f - Mathf.Exp(-acceleration * Time.deltaTime));
 
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
         verticalVelocity += gravity * Time.deltaTime;
 
         controller.Move((velocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+    }
+
+    void OnGUI()
+    {
+        if (!UsesDesktopMouse || PortablePhone.PhoneUI.IsOpen || CaseReportHUD.IsOpen) return;
+
+        mouseHint ??= new GUIStyle(GUI.skin.label)
+        {
+            font = GameFonts.Korean,
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = 18
+        };
+        if (Cursor.lockState != CursorLockMode.Locked)
+        {
+            GUI.Label(new Rect(0, Screen.height * 0.5f - 20, Screen.width, 40), "화면을 클릭하면 다시 조작합니다", mouseHint);
+            return;
+        }
+
+        bool canInteract = interactor && interactor.HasTargetAtCenter();
+        float size = canInteract ? 8f : 5f;
+        var center = new Rect((Screen.width - size) * .5f, (Screen.height - size) * .5f, size, size);
+        Color color = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, .6f);
+        GUI.DrawTexture(new Rect(center.x - 1, center.y - 1, size + 2, size + 2), Texture2D.whiteTexture);
+        GUI.color = canInteract ? new Color(1f, .85f, .2f) : Color.white;
+        GUI.DrawTexture(center, Texture2D.whiteTexture);
+        GUI.color = color;
+        if (canInteract)
+            GUI.Label(new Rect(0, center.yMax + 8, Screen.width, 30), "조사  [클릭]", mouseHint);
+        GUI.Label(new Rect(0, Screen.height - 40, Screen.width, 30),
+            "WASD 이동   Shift 달리기   마우스 시점   Esc 커서 표시", mouseHint);
     }
 
     void HeadBob()

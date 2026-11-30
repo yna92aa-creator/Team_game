@@ -735,7 +735,7 @@ public partial class PhoneUI : MonoBehaviour
         const float toastWidth = 568f, toastHeight = 84f;
         var tb = Img(screen, "Toast", (SW - toastWidth) * 0.5f, AppY - toastHeight - 14f, toastWidth, toastHeight, rounded,
                      new Color32(42, 39, 49, 248));
-        toastText = Txt(tb.transform, "", 18, 0, toastWidth - 36f, toastHeight, 34, Color.white, TextAnchor.MiddleCenter, true);
+        toastText = Txt(tb.transform, "", 18, 0, toastWidth - 36f, toastHeight, 37, Color.white, TextAnchor.MiddleCenter, false);
         toastBox = tb.gameObject;
         toastBox.SetActive(false);
 

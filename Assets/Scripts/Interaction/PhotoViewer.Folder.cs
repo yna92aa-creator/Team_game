@@ -15,6 +15,8 @@ public partial class PhotoViewer
         photoRt.GetComponent<RawImage>().enabled = false;
         folderSpread = CreateFolderImage("Open Assignment Photo", openFolderArt, new Vector2(1f, .5f));
         folderFront = CreateFolderImage("Closed Assignment Photo", closedFolderArt, new Vector2(0f, .5f));
+        folderSpread.GetComponent<Button>().onClick.AddListener(() => TurnFolder(false));
+        folderFront.GetComponent<Button>().onClick.AddListener(() => TurnFolder(true));
     }
 
     RawImage CreateFolderImage(string label, Texture texture, Vector2 pivot)
@@ -25,6 +27,9 @@ public partial class PhotoViewer
         rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
         rect.pivot = pivot;
         image.texture = texture;
+        var button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.transition = Selectable.Transition.None;
         return image;
     }
 
@@ -51,17 +56,24 @@ public partial class PhotoViewer
         folderFront.gameObject.SetActive(coverProjection > .001f);
     }
 
-    IEnumerator OpenFolder()
+    void TurnFolder(bool open)
     {
-        yield return new WaitForSecondsRealtime(1f);
+        if (!busy) StartCoroutine(AnimateFolder(open ? 1f : 0f));
+    }
+
+    IEnumerator AnimateFolder(float target)
+    {
+        busy = true;
+        float start = folderTurn;
         const float turnSeconds = .55f;
         for (float elapsed = 0f; elapsed < turnSeconds; elapsed += Time.unscaledDeltaTime)
         {
-            folderTurn = Mathf.SmoothStep(0f, 1f, elapsed / turnSeconds);
+            folderTurn = Mathf.SmoothStep(start, target, elapsed / turnSeconds);
             Layout();
             yield return null;
         }
-        folderTurn = 1f;
+        folderTurn = target;
         Layout();
+        busy = false;
     }
 }

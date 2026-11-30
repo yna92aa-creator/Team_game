@@ -70,10 +70,12 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
     Canvas lockedControls;
     bool busy;
     bool secondPhotoInFront;
+    Material inspectionMaterial;
 
-    internal void SetInspectionTexture(Texture texture)
+    internal void SetInspectionTexture(Texture texture, Shader shader = null)
     {
         photo = texture;
+        if (shader != null) inspectionMaterial = new Material(shader);
         showCard = false;
         borderFraction = 0f;
     }
@@ -291,6 +293,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
         photoRt.SetParent(card, false);
         photoRt.anchorMin = photoRt.anchorMax = photoRt.pivot = new Vector2(0.5f, 0.5f);
         var raw = CreatePhotoImage(photoRt.gameObject, photo);
+        if (inspectionMaterial != null) raw.material = inspectionMaterial;
         raw.raycastTarget = false;
         if (unfoldCover)
         {
@@ -443,7 +446,6 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
             yield return null;
         }
         group.alpha = to; card.localScale = Vector3.one;
-        if (show && unfoldCover) yield return OpenFolder();
         if (!show)
         {
             root.SetActive(false);
@@ -494,6 +496,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
 
     void OnDestroy()
     {
+        if (inspectionMaterial != null) Destroy(inspectionMaterial);
         if (root != null) Destroy(root);
         if (captured != null) Destroy(captured);
     }

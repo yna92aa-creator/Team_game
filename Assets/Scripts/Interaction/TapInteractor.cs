@@ -1,4 +1,7 @@
 using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 /// <summary>
 /// 화면을 탭하면 카메라에서 그 지점으로 광선을 쏘아,
@@ -17,8 +20,18 @@ public class TapInteractor : MonoBehaviour
     void OnEnable() => TapInput.Tapped += OnTap;
     void OnDisable() => TapInput.Tapped -= OnTap;
 
+#if ENABLE_INPUT_SYSTEM
+    void Update()
+    {
+        if (!FirstPersonWalker.UsesDesktopMouse || InspectTarget.Active == null) return;
+        if (Mouse.current.leftButton.wasPressedThisFrame || Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            InspectTarget.ExitActive();
+    }
+#endif
+
     void OnTap(Vector2 screenPos)
     {
+        if (FirstPersonWalker.UsesDesktopMouse) return;
         // 게시판 등을 확대해서 보고 있을 때는 화면 아무 곳이나 탭하면 원래대로
         if (InspectTarget.Active != null) { InspectTarget.ExitActive(); return; }
         if (CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;   // 보고서·대화 중에는 뒤쪽 물건 안 눌림
@@ -28,11 +41,55 @@ public class TapInteractor : MonoBehaviour
 
         // 방금 움직인 서랍 등의 콜라이더 위치를 최신으로 맞춘 뒤 검사
         Physics.SyncTransforms();
-        Ray ray = cam.ScreenPointToRay(screenPos);
-        if (!Physics.Raycast(ray, out var hit, Mathf.Max(reach, DistantTapReach), layers, QueryTriggerInteraction.Ignore)) return;
+        FindTarget(cam.ScreenPointToRay(screenPos))?.Interact();
+    }
+
+    internal bool HasTargetAtCenter() => isActiveAndEnabled && TargetAtCenter() != null;
+
+    internal void InteractAtCenter()
+    {
+        if (!isActiveAndEnabled || CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;
+        Physics.SyncTransforms();
+        TargetAtCenter()?.Interact();
+    }
+
+    IInteractable TargetAtCenter()
+    {
+        var cam = viewCamera != null ? viewCamera : Camera.main;
+        return cam == null ? null : FindTarget(cam.ViewportPointToRay(new Vector3(.5f, .5f, 0f)));
+    }
+
+    IInteractable FindTarget(Ray ray)
+    {
+        if (!Physics.Raycast(ray, out var hit, Mathf.Max(reach, DistantTapReach), layers, QueryTriggerInteraction.Ignore)) return null;
 
         var target = hit.collider.GetComponentInParent<IInteractable>();
-        if (hit.distance > reach && !(target is PhotoViewer viewer && viewer.AllowDistantTap)) return;
-        target?.Interact();
+        if (target is DialogueTarget dialogue && hit.distance <= reach)
+        {
+            string phoneName = dialogue.name == "Hall_Student" ? "Bench_Phone"
+                : dialogue.name == "Lounge_Female" ? "Sofa_Phone" : null;
+            var phone = phoneName != null ? NearbyPhone(ray, dialogue, phoneName) : null;
+            if (phone != null) return phone;
+        }
+        if (hit.distance > reach && !(target is PhotoViewer viewer && viewer.AllowDistantTap)) return null;
+        return target;
+    }
+
+    PortablePhone.PortablePhoneTarget NearbyPhone(Ray ray, DialogueTarget dialogue, string phoneName)
+    {
+            // The student's dialogue box can extend in front of the phone on the bench.
+            RaycastHit nearest = default;
+            float distance = reach;
+            foreach (var candidate in Physics.RaycastAll(ray, reach, layers, QueryTriggerInteraction.Ignore))
+            {
+                if (candidate.distance >= distance || candidate.collider.GetComponentInParent<DialogueTarget>() == dialogue)
+                    continue;
+                nearest = candidate;
+                distance = candidate.distance;
+            }
+            if (nearest.collider != null && nearest.collider.name == phoneName &&
+                nearest.collider.TryGetComponent<PortablePhone.PortablePhoneTarget>(out var phone))
+                return phone;
+        return null;
     }
 }
