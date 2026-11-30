@@ -366,7 +366,9 @@ public sealed class OpeningSequence : MonoBehaviour
 
         restingHandle = handle.localRotation;
         var handleBounds = handle.GetComponent<Renderer>().bounds;
-        handleContact = handle.InverseTransformPoint(handleBounds.center - forward * (.047f * metres));
+        // Rest the palm on the knob itself rather than in front of it.
+        handleContact = handle.InverseTransformPoint(handleBounds.center -
+            forward * (.005f * metres) + Vector3.up * (.040f * metres));
         paperOnDesk = letter.position;
         paperOnDeskRotation = letter.rotation;
         paperRenderer = letter.GetComponent<Renderer>();
@@ -473,6 +475,9 @@ public sealed class OpeningSequence : MonoBehaviour
             character.name = "Opening first-person rig";
             character.localScale *= metres;
             var skin = character.GetComponentInChildren<SkinnedMeshRenderer>();
+            // The arm moves far from its bind pose, so keep its bounds current or it gets culled.
+            if (skin)
+                skin.updateWhenOffscreen = true;
             if (firstPersonWristMesh && skin && firstPersonWristMesh.bindposes.Length == skin.bones.Length)
                 skin.sharedMesh = firstPersonWristMesh;
             characterRig = OpeningBoyRig.Bind(character, metres);
@@ -723,8 +728,10 @@ public sealed class OpeningSequence : MonoBehaviour
             if (IsWalking(i))
                 walkedSeconds += walkDistances[i][WalkSamples] / walkSpeed;
         float walkingPhase = walkedSeconds * 9f;
+        // Hold the view still once the folder is being lifted and read.
+        float idleBob = stage == 7 ? 1 - Ease(.20f, .40f, progress) : 1;
         float bob = Mathf.Sin(walkingPhase) * headBob * stride +
-            Mathf.Sin((float)time * 2.2f) * .003f * (1f - stride);
+            Mathf.Sin((float)time * 2.2f) * .003f * (1f - stride) * idleBob;
         Vector3 position = World(feet + Vector3.up * (eyeHeight + bob * (1 - atPlaque)));
         Vector3 look = World(target) - position;
         Quaternion rotation = look.sqrMagnitude > .000001f ? Quaternion.LookRotation(look, Vector3.up) : frame;
@@ -893,10 +900,11 @@ public sealed class OpeningSequence : MonoBehaviour
             pageNormal = letter.rotation * Quaternion.Inverse(paperOnDeskRotation) * Vector3.up;
             Vector3 towardPage = Vector3.ProjectOnPlane(paperRenderer.bounds.center - contact, pageNormal).normalized;
 
-            thumbContact = contact + (towardPage * .031f + pageNormal * .027f) * metres;
+            // Thumb pad rests on the front cover; the index presses the back cover.
+            thumbContact = contact + (towardPage * .045f + pageNormal * .016f) * metres;
             indexContact = contact + towardPage * (.075f * metres) -
-                pageNormal * (paperThickness + .022f * metres);
-            grip += (towardPage * .010f - pageNormal * .097f) * (metres * paperPinch);
+                pageNormal * (paperThickness + .014f * metres);
+            grip += (towardPage * .010f - pageNormal * .066f) * (metres * paperPinch);
 
             Quaternion initial = Quaternion.LookRotation(approach, Vector3.up);
             // The edge of this right hand on the thumb side is the negative X axis of its grip basis.
@@ -1202,7 +1210,26 @@ public sealed class OpeningSequence : MonoBehaviour
         float panelWidth = Mathf.Min(screen.width - 40 * scale, 900 * scale);
         float padding = 24 * scale;
         float textWidth = panelWidth - 2 * padding;
-        float textHeight = dialogueBody.CalcHeight(new GUIContent(DetectiveLine), textWidth);
+        // Wrap the line ourselves so the wrapped lines can have a little extra space between them.
+        var sentences = new List<string>();
+        var wrapped = new GUIContent();
+        string current = "";
+        foreach (string word in DetectiveLine.Split(' '))
+        {
+            wrapped.text = current.Length == 0 ? word : current + " " + word;
+            if (current.Length > 0 && dialogueBody.CalcSize(wrapped).x > textWidth)
+            {
+                sentences.Add(current);
+                current = word;
+            }
+            else
+                current = wrapped.text;
+        }
+        sentences.Add(current);
+        float sentenceGap = 8 * scale;
+        float textHeight = -sentenceGap;
+        foreach (string sentence in sentences)
+            textHeight += dialogueBody.CalcHeight(new GUIContent(sentence), textWidth) + sentenceGap;
         float panelHeight = Mathf.Max(150 * scale, textHeight + 109 * scale);
         var panel = new Rect((screen.width - panelWidth) * .5f, screen.height - panelHeight - 30 * scale,
             panelWidth, panelHeight);
@@ -1224,7 +1251,14 @@ public sealed class OpeningSequence : MonoBehaviour
         FillScreenRect(panel, new Color(.07f, .065f, .073f, .98f));
         FillScreenRect(new Rect(panel.x, panel.y, panel.width, 2 * scale), new Color(.75f, .58f, .34f));
         GUI.Label(new Rect(panel.x + padding, panel.y + 14 * scale, textWidth, 30 * scale), "탐정", dialogueSpeaker);
-        GUI.Label(new Rect(panel.x + padding, panel.y + 47 * scale, textWidth, textHeight), DetectiveLine, dialogueBody);
+        float lineY = panel.y + 47 * scale;
+        foreach (string sentence in sentences)
+        {
+            var content = new GUIContent(sentence);
+            float lineHeight = dialogueBody.CalcHeight(content, textWidth);
+            GUI.Label(new Rect(panel.x + padding, lineY, textWidth, lineHeight), content, dialogueBody);
+            lineY += lineHeight + sentenceGap;
+        }
         var close = new Rect(panel.xMax - padding - 112 * scale, panel.yMax - 43 * scale, 112 * scale, 30 * scale);
         if (DrawPresentationButton(close, "확인", scale, false))
             ShowCaseBriefings();

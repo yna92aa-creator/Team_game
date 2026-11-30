@@ -25,7 +25,7 @@ internal sealed class OpeningBoyRig
         public float paperFanDegrees;
     }
 
-    OpeningBoyRig(Transform root, Dictionary<string, Transform> bones, float metres)
+    OpeningBoyRig(Transform root, Dictionary<string, Transform> bones, Transform[][] digits, float metres)
     {
         this.root = root;
         this.metres = metres;
@@ -45,40 +45,32 @@ internal sealed class OpeningBoyRig
         wristToGrip = Quaternion.Inverse(wrist.rotation) * marker;
         handFromGripBasis = Quaternion.Inverse(Quaternion.LookRotation(marker, root.up)) * wrist.rotation;
 
-        thumb = new[] { bones["RightThumb1"], bones["RightThumb2"], bones["RightThumb3"] };
-        index = new[] { bones["RightIndex1"], bones["RightIndex2"], bones["RightIndex3"] };
+        // digits: thumb, index, middle, ring, little. Each has one to three joints.
+        thumb = digits[0];
+        index = digits[1];
         thumbTip = FingertipOffset(thumb);
         indexTip = FingertipOffset(index);
         indexRestPosition = index[0].localPosition;
-        freeFingers = new[] {
-            new[] { bones["RightMiddle1"], bones["RightMiddle2"], bones["RightMiddle3"] },
-            new[] { bones["RightRing1"], bones["RightRing2"], bones["RightRing3"] },
-            new[] { bones["RightLittle1"], bones["RightLittle2"], bones["RightLittle3"] }
-        };
+        freeFingers = new[] { digits[2], digits[3], digits[4] };
         freeFingerTips = System.Array.ConvertAll(freeFingers, FingertipOffset);
         fingers = new List<FingerJoint>(15);
-        foreach (string digit in new[] { "Thumb", "Index", "Middle", "Ring", "Little" })
+        float[] fanDegrees = { 8, 42, 1, -28, -48 };
+        for (int d = 0; d < digits.Length; d++)
         {
-            for (int i = 1; i <= 3; i++)
+            Transform[] digit = digits[d];
+            for (int i = 0; i < digit.Length; i++)
             {
-                Transform joint = bones["Right" + digit + i];
-                Vector3 along = i < 3
-                    ? bones["Right" + digit + (i + 1)].position - joint.position
+                Transform joint = digit[i];
+                Vector3 along = i < digit.Length - 1 ? digit[i + 1].position - joint.position
+                    : joint.childCount > 0 ? joint.GetChild(0).position - joint.position
                     : joint.position - joint.parent.position;
                 fingers.Add(new FingerJoint
                 {
                     bone = joint,
                     rest = joint.localRotation,
                     curlAxis = joint.InverseTransformDirection(Vector3.Cross(along.normalized, -root.up).normalized),
-                    maxDegrees = digit == "Thumb" ? 21 : i == 1 ? 62 : i == 2 ? 75 : 38,
-                    paperFanDegrees = i != 1 ? 0 : digit switch
-                    {
-                        "Thumb" => 8,
-                        "Index" => 42,
-                        "Middle" => 1,
-                        "Ring" => -28,
-                        _ => -48
-                    }
+                    maxDegrees = d == 0 ? 21 : i == 0 ? 62 : i == 1 ? 75 : 38,
+                    paperFanDegrees = i == 0 ? fanDegrees[d] : 0
                 });
             }
         }
@@ -94,12 +86,58 @@ internal sealed class OpeningBoyRig
         foreach (string key in new[] { "RightShoulder", "LeftShoulder", "RightArm", "RightForeArm", "RightHand", "RightGrip" })
             if (!bones.ContainsKey(key))
                 return null;
-        foreach (string digit in new[] { "Thumb", "Index", "Middle", "Ring", "Little" })
-            for (int i = 1; i <= 3; i++)
-                if (!bones.ContainsKey("Right" + digit + i))
-                    return null;
 
-        return new OpeningBoyRig(root, bones, metres);
+        var digits = NamedDigits(bones) ?? DigitsFromHierarchy(bones["RightHand"], bones["RightGrip"], -root.up);
+        return digits == null ? null : new OpeningBoyRig(root, bones, digits, metres);
+    }
+
+    static readonly string[] DigitNames = { "Thumb", "Index", "Middle", "Ring", "Little" };
+
+    // Use the bone names only when every finger is a proper three-joint chain.
+    static Transform[][] NamedDigits(Dictionary<string, Transform> bones)
+    {
+        var digits = new Transform[DigitNames.Length][];
+        for (int d = 0; d < DigitNames.Length; d++)
+        {
+            digits[d] = new Transform[3];
+            for (int i = 0; i < 3; i++)
+            {
+                if (!bones.TryGetValue("Right" + DigitNames[d] + (i + 1), out var joint) ||
+                    (i > 0 && joint.parent != digits[d][i - 1]))
+                    return null;
+                digits[d][i] = joint;
+            }
+        }
+        return digits;
+    }
+
+    // Some exported rigs have shuffled finger names, so find the fingers by position instead:
+    // the thumb starts furthest towards the palm, then index to little by distance from the thumb.
+    static Transform[][] DigitsFromHierarchy(Transform hand, Transform grip, Vector3 palm)
+    {
+        var chains = new List<Transform[]>();
+        foreach (Transform start in hand)
+        {
+            if (start == grip)
+                continue;
+            var chain = new List<Transform>();
+            for (var joint = start; joint && chain.Count < 3; joint = joint.childCount > 0 ? joint.GetChild(0) : null)
+                chain.Add(joint);
+            chains.Add(chain.ToArray());
+        }
+        if (chains.Count != 5)
+            return null;
+
+        Vector3 Offset(Transform[] chain) => chain[0].position - hand.position;
+        var thumbChain = chains[0];
+        foreach (var chain in chains)
+            if (Vector3.Dot(Offset(chain), palm) > Vector3.Dot(Offset(thumbChain), palm))
+                thumbChain = chain;
+        chains.Remove(thumbChain);
+        chains.Sort((a, b) => Vector3.Distance(a[0].position, thumbChain[0].position)
+            .CompareTo(Vector3.Distance(b[0].position, thumbChain[0].position)));
+        chains.Insert(0, thumbChain);
+        return chains.ToArray();
     }
 
     public void SetVisible(bool visible)
@@ -155,7 +193,7 @@ internal sealed class OpeningBoyRig
         index[0].localPosition = indexRestPosition;
         foreach (var finger in fingers)
         {
-            if (!doorReach && (finger.bone == thumb[0] || finger.bone == thumb[1] || finger.bone == thumb[2]))
+            if (!doorReach && System.Array.IndexOf(thumb, finger.bone) >= 0)
             {
                 finger.bone.localRotation = finger.rest;
                 continue;
@@ -166,7 +204,12 @@ internal sealed class OpeningBoyRig
         }
 
         if (!doorReach)
+        {
             AimStraightThumb(thumbContact, paperPinch);
+            // Bend the thumb the rest of the way so its tip actually touches the front cover.
+            if (paperPinch > 0)
+                FitFingertip(thumb, thumbTip, thumbContact, paperPinch);
+        }
 
         if (paperPinch > 0)
         {
@@ -178,7 +221,7 @@ internal sealed class OpeningBoyRig
             for (int i = 0; i < freeFingers.Length; i++)
             {
                 Transform[] digit = freeFingers[i];
-                Vector3 tip = digit[2].TransformPoint(freeFingerTips[i]);
+                Vector3 tip = digit[^1].TransformPoint(freeFingerTips[i]);
                 Vector3 alongPage = Vector3.ProjectOnPlane(tip - indexContact, pageNormal);
                 Vector3 supportPoint = indexContact + alongPage * .70f -
                     pageNormal * ((.012f + .008f * i) * metres);
@@ -202,13 +245,23 @@ internal sealed class OpeningBoyRig
 
     static Vector3 FingertipOffset(Transform[] digit)
     {
-        Vector3 distal = digit[2].position - digit[1].position;
-        return digit[2].InverseTransformVector(distal * .65f);
+        Transform last = digit[^1];
+        if (last.childCount > 0)
+        {
+            // This rig has one more, unposed bone at the end of the finger; the skin reaches about
+            // that bone's length past it, so aim with the real fingertip or it pokes through the paper.
+            Transform end = last.GetChild(0);
+            Vector3 segment = end.position - last.position;
+            return last.InverseTransformPoint(end.position + segment * .9f);
+        }
+        Vector3 distal = digit.Length > 1 ? last.position - digit[^2].position
+            : last.position - last.parent.position;
+        return last.InverseTransformVector(distal * .65f);
     }
 
     static void FitFingertip(Transform[] digit, Vector3 tipOffset, Vector3 surfaceContact, float weight)
     {
-        Transform tip = digit[2];
+        Transform tip = digit[^1];
         Vector3 goal = Vector3.Lerp(tip.TransformPoint(tipOffset), surfaceContact, weight);
         for (int pass = 0; pass < 10; pass++)
         {

@@ -11,6 +11,7 @@ internal sealed class OpeningWalkRig
     readonly Quaternion headRest;
     readonly Quaternion facingOffset;
     readonly Vector3 rootFromGround;
+    readonly List<(Transform bone, Quaternion relaxed)> fingers = new();
 
     sealed class Leg
     {
@@ -84,7 +85,46 @@ internal sealed class OpeningWalkRig
         rightArmRest = rightArm.localRotation;
         leftForearmRest = leftForearm.localRotation;
         rightForearmRest = rightForearm.localRotation;
+        // The FBX is in a T-pose with flat fingers and palms facing down.
+        if (bones.TryGetValue("LeftHand", out var leftHand))
+            RelaxFingers(leftHand, -root.up);
+        if (bones.TryGetValue("RightHand", out var rightHand))
+            RelaxFingers(rightHand, -root.up);
         SetVisible(false);
+    }
+
+    void RelaxFingers(Transform hand, Vector3 palm)
+    {
+        // The thumb is the chain that starts furthest towards the palm.
+        Transform thumb = null;
+        float deepest = float.MinValue;
+        foreach (Transform chain in hand)
+        {
+            float depth = Vector3.Dot(chain.position - hand.position, palm);
+            if (depth > deepest)
+            {
+                deepest = depth;
+                thumb = chain;
+            }
+        }
+
+        foreach (Transform chain in hand)
+        {
+            bool isThumb = chain == thumb;
+            int joint = 0;
+            for (var bone = chain; bone; bone = bone.childCount > 0 ? bone.GetChild(0) : null, joint++)
+            {
+                Vector3 along = bone.childCount > 0
+                    ? bone.GetChild(0).position - bone.position
+                    : bone.position - bone.parent.position;
+                Vector3 axis = Vector3.Cross(along.normalized, palm);
+                if (axis.sqrMagnitude < .0001f)
+                    continue;
+                float degrees = isThumb ? 10f : joint switch { 0 => 22f, 1 => 34f, _ => 22f };
+                var localAxis = bone.InverseTransformDirection(axis.normalized);
+                fingers.Add((bone, bone.localRotation * Quaternion.AngleAxis(degrees, localAxis)));
+            }
+        }
     }
 
     public static OpeningWalkRig Bind(Transform root)
@@ -121,11 +161,14 @@ internal sealed class OpeningWalkRig
         float cycle = 2 * spacing;
         float armSwing = Mathf.Sin(walked * Mathf.PI / spacing) * (1 - standing);
         root.position = ground + facing * rootFromGround +
-            Vector3.up * (Mathf.Abs(armSwing) * .014f - .053f) * metres;
+            // Crouch slightly while walking, but straighten the legs when standing still.
+            Vector3.up * (Mathf.Abs(armSwing) * .014f - .053f * (1 - standing)) * metres;
         PoseFoot(left, ground, facing, walked, cycle, 0, -.115f, metres, standing);
         PoseFoot(right, ground, facing, walked, cycle, spacing, .115f, metres, standing);
         PoseArm(leftArm, leftForearm, leftArmRest, leftForearmRest, facing, -.12f, armSwing);
         PoseArm(rightArm, rightForearm, rightArmRest, rightForearmRest, facing, .12f, -armSwing);
+        foreach (var (bone, relaxed) in fingers)
+            bone.localRotation = relaxed;
         if (head)
         {
             head.localRotation = headRest;
