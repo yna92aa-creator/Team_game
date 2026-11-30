@@ -702,9 +702,9 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 299da75eecd1407ca68beed0a7b232aa, type: 3}
   - {fileID: 2800000, guid: b32f30091f6b4322953b69f61aea917c, type: 3}
   rightHandPrefab: {fileID: 0}
-  firstPersonCharacterPrefab: {fileID: 919132149155446097, guid: f90c958442c9bac43b2d556542f6f75b, type: 3}
-  firstPersonWristMesh: {fileID: 4300000, guid: cd1b8cc4c8eb2564db72d809ddc26ea3, type: 2}
-  openingWalkPrefab: {fileID: 919132149155446097, guid: 8bd9f465792e8f041b5637a48b57bb1d, type: 3}
+  firstPersonCharacterPrefab: {fileID: 919132149155446097, guid: d94c4649d2df4c20a186605222d85c66, type: 3}
+  firstPersonWristMesh: {fileID: 0}
+  openingWalkPrefab: {fileID: 919132149155446097, guid: cdb4b326419448898dd919c06236f25c, type: 3}
   footstepClip: {fileID: 0}
   doorClip: {fileID: 0}
   paperClip: {fileID: 0}

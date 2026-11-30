@@ -105,6 +105,7 @@ internal sealed class OpeningWalkRig
             if (!bones.ContainsKey(name))
                 return null;
 
+        mesh.updateWhenOffscreen = true;
         return new OpeningWalkRig(root, bones);
     }
 

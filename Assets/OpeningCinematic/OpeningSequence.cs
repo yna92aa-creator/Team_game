@@ -470,7 +470,7 @@ public sealed class OpeningSequence : MonoBehaviour
         if (firstPersonCharacterPrefab)
         {
             var character = Instantiate(firstPersonCharacterPrefab, transform).transform;
-            character.name = "Boy first-person rig";
+            character.name = "Opening first-person rig";
             character.localScale *= metres;
             var skin = character.GetComponentInChildren<SkinnedMeshRenderer>();
             if (firstPersonWristMesh && skin && firstPersonWristMesh.bindposes.Length == skin.bones.Length)
@@ -517,7 +517,7 @@ public sealed class OpeningSequence : MonoBehaviour
             return;
 
         var character = Instantiate(openingWalkPrefab, transform).transform;
-        character.name = "Boy opening walk";
+        character.name = "Opening walk rig";
         character.localScale *= metres;
         walkRig = OpeningWalkRig.Bind(character);
         if (walkRig == null)
