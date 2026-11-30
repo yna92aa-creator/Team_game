@@ -64,7 +64,32 @@ public class TapInteractor : MonoBehaviour
         if (!Physics.Raycast(ray, out var hit, Mathf.Max(reach, DistantTapReach), layers, QueryTriggerInteraction.Ignore)) return null;
 
         var target = hit.collider.GetComponentInParent<IInteractable>();
+        if (target is DialogueTarget dialogue && hit.distance <= reach)
+        {
+            string phoneName = dialogue.name == "Hall_Student" ? "Bench_Phone"
+                : dialogue.name == "Lounge_Female" ? "Sofa_Phone" : null;
+            var phone = phoneName != null ? NearbyPhone(ray, dialogue, phoneName) : null;
+            if (phone != null) return phone;
+        }
         if (hit.distance > reach && !(target is PhotoViewer viewer && viewer.AllowDistantTap)) return null;
         return target;
+    }
+
+    PortablePhone.PortablePhoneTarget NearbyPhone(Ray ray, DialogueTarget dialogue, string phoneName)
+    {
+            // The student's dialogue box can extend in front of the phone on the bench.
+            RaycastHit nearest = default;
+            float distance = reach;
+            foreach (var candidate in Physics.RaycastAll(ray, reach, layers, QueryTriggerInteraction.Ignore))
+            {
+                if (candidate.distance >= distance || candidate.collider.GetComponentInParent<DialogueTarget>() == dialogue)
+                    continue;
+                nearest = candidate;
+                distance = candidate.distance;
+            }
+            if (nearest.collider != null && nearest.collider.name == phoneName &&
+                nearest.collider.TryGetComponent<PortablePhone.PortablePhoneTarget>(out var phone))
+                return phone;
+        return null;
     }
 }

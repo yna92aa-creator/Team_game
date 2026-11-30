@@ -27,7 +27,8 @@ internal static class EcoBagInspection
                 meshFilter.gameObject.AddComponent<MeshCollider>().sharedMesh = meshFilter.sharedMesh;
             }
 
-            meshFilter.gameObject.AddComponent<PhotoViewer>().SetInspectionTexture(texture);
+            var penShader = Resources.Load<Shader>("DiaryPen");
+            meshFilter.gameObject.AddComponent<PhotoViewer>().SetInspectionTexture(texture, penShader);
         }
     }
 }

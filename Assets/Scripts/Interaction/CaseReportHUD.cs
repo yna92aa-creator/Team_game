@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// <summary>
 /// TeamGame의 사건 메뉴와 사건보고서 뷰어.
 /// </summary>
-public class CaseReportHUD : MonoBehaviour
+public partial class CaseReportHUD : MonoBehaviour
 {
     [SerializeField] Texture2D icon;
     [SerializeField] Texture2D report;
@@ -35,6 +35,7 @@ public class CaseReportHUD : MonoBehaviour
         var root = new GameObject("CaseReportCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         root.transform.SetParent(transform, false);
         var canvas = root.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 300;
+        canvas.pixelPerfect = true;
         var sc = root.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 1f;
 
@@ -44,16 +45,19 @@ public class CaseReportHUD : MonoBehaviour
         var dim = viewer.AddComponent<Image>(); dim.color = new Color(0f, 0f, 0f, 0.6f);
         viewer.AddComponent<Button>().onClick.AddListener(Close);   // 바깥(어두운 곳)을 누르면 닫힘
 
-        var page = NewRect("Report", viewer.transform);
+        var margins = NewRect("ReportMargins", viewer.transform);
+        float margin = (1f - reportScreenFraction) * .5f;
+        margins.anchorMin = Vector2.one * margin;
+        margins.anchorMax = Vector2.one * (1f - margin);
+        margins.offsetMin = margins.offsetMax = Vector2.zero;
+        var page = NewRect("Report", margins);
         page.anchorMin = page.anchorMax = page.pivot = new Vector2(0.5f, 0.5f);
         var pimg = page.gameObject.AddComponent<RawImage>(); pimg.texture = report;
         pimg.raycastTarget = true;   // 보고서 위를 누르면 닫히지 않음
         var fit = page.gameObject.AddComponent<AspectRatioFitter>();
         fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
         fit.aspectRatio = report.width / (float)report.height;
-        page.anchorMin = new Vector2((1f - reportScreenFraction) * 0.5f, (1f - reportScreenFraction) * 0.5f);
-        page.anchorMax = new Vector2(1f - (1f - reportScreenFraction) * 0.5f, 1f - (1f - reportScreenFraction) * 0.5f);
-        page.offsetMin = page.offsetMax = Vector2.zero;
+        BuildReportText(page);
 
         // 보고서의 '추가 제출 자료' 메모를 누르면 통화 녹음 화면
         if (recording != null)
@@ -73,7 +77,7 @@ public class CaseReportHUD : MonoBehaviour
             cb.selectedColor = cb.normalColor;
             cb.fadeDuration = 0.08f;
             hb.colors = cb;
-            hb.onClick.AddListener(() => StartCoroutine(PressThenOpen(hot)));
+            hb.onClick.AddListener(() => recordingView.SetActive(true));
 
             recordingView = NewRect("RecordingViewer", viewer.transform).gameObject;
             var rr = (RectTransform)recordingView.transform; rr.anchorMin = Vector2.zero; rr.anchorMax = Vector2.one; rr.offsetMin = rr.offsetMax = Vector2.zero;
@@ -96,21 +100,8 @@ public class CaseReportHUD : MonoBehaviour
 
     [SerializeField] Texture2D recording;
     [Tooltip("보고서 이미지에서 메모 위치 (0~1 비율, 아래쪽이 0)")]
-    [SerializeField] Rect noteArea = new Rect(0.535f, 0.10f, 0.403f, 0.111f);
+    [SerializeField] Rect noteArea = new Rect(0.538f, 0.103f, 0.393f, 0.096f);
     GameObject recordingView;
-
-    System.Collections.IEnumerator PressThenOpen(RectTransform hot)
-    {
-        // 눌린 느낌: 살짝 작아졌다가 돌아온 뒤 열기
-        for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.14f)
-        {
-            float s = 1f - 0.05f * Mathf.Sin(t * Mathf.PI);
-            hot.localScale = new Vector3(s, s, 1f);
-            yield return null;
-        }
-        hot.localScale = Vector3.one;
-        recordingView.SetActive(true);
-    }
 
     void CloseRecording() { if (recordingView != null) recordingView.SetActive(false); }
 
