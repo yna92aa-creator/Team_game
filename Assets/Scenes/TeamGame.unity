@@ -7476,8 +7476,8 @@ MonoBehaviour:
   openOffset: {x: -0.38, y: 0, z: 0}
   duration: 0.35
   startOpen: 0
-  openSound: {fileID: 0}
-  closeSound: {fileID: 0}
+  openSound: {fileID: 8300000, guid: b658c291c9b64051abab70b02edc4ccc, type: 3}
+  closeSound: {fileID: 8300000, guid: b658c291c9b64051abab70b02edc4ccc, type: 3}
 --- !u!1 &568371899
 GameObject:
   m_ObjectHideFlags: 0
@@ -20193,8 +20193,8 @@ MonoBehaviour:
   openOffset: {x: -0.38, y: 0, z: 0}
   duration: 0.35
   startOpen: 0
-  openSound: {fileID: 0}
-  closeSound: {fileID: 0}
+  openSound: {fileID: 8300000, guid: b658c291c9b64051abab70b02edc4ccc, type: 3}
+  closeSound: {fileID: 8300000, guid: b658c291c9b64051abab70b02edc4ccc, type: 3}
 --- !u!1 &1553863486
 GameObject:
   m_ObjectHideFlags: 0

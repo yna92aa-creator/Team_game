@@ -89,6 +89,7 @@ public sealed class OpeningSequence : MonoBehaviour
     internal const string CasePhotoEntryFontPath = "Fonts/KCCBangJeongHwan";
     internal const string TeamGameScenePath = "Assets/Scenes/TeamGame.unity";
     internal const string MenuClickPath = "MenuUiClick";
+    internal const string DialogueButtonPath = "DialogueButton";
     internal const float MenuClickVolume = .45f;
     internal const float CasePhotoEntryCaptionGap = 40f;
     internal const float CasePhotoEntryCaptionHeight = 48f;
@@ -1595,6 +1596,9 @@ public sealed class OpeningSequence : MonoBehaviour
                 musicSource.Stop();
             director.Pause();
             dialogueStartedAt = Time.unscaledTime;
+            var dialogueSound = Resources.Load<AudioClip>(DialogueButtonPath);
+            if (dialogueSound && audioSource)
+                audioSource.PlayOneShot(dialogueSound);
         }
     }
 

@@ -52,6 +52,8 @@ public class FirstPersonWalker : MonoBehaviour
     bool captureMouse = true;
     bool restoreMouseCapture;
     GUIStyle mouseHint;
+    AudioSource walkingAudio;
+    bool walkingThisFrame, walkingAudioStarted;
 
     internal static bool UsesDesktopMouse
     {
@@ -68,6 +70,8 @@ public class FirstPersonWalker : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+            walkingAudio = FirstPersonDetective.CreateFootstepAudio(gameObject);
         interactor = GetComponent<TapInteractor>();
         if (cameraRoot == null && Camera.main != null) cameraRoot = Camera.main.transform.parent;
         yaw = transform.eulerAngles.y;
@@ -79,6 +83,8 @@ public class FirstPersonWalker : MonoBehaviour
 
     void OnDisable()
     {
+        walkingThisFrame = false;
+        if (walkingAudio) walkingAudio.Pause();
         if (UsesDesktopMouse) SetMouseCapture(false);
     }
 
@@ -88,8 +94,12 @@ public class FirstPersonWalker : MonoBehaviour
         Cursor.visible = !captured;
     }
 
+    void LateUpdate() =>
+        FirstPersonDetective.UpdateWalkingAudio(walkingAudio, walkingThisFrame, ref walkingAudioStarted);
+
     void Update()
     {
+        walkingThisFrame = false;
         Vector2 lookDelta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
         bool clicked = false;
         bool run = false;
@@ -169,7 +179,11 @@ public class FirstPersonWalker : MonoBehaviour
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
         verticalVelocity += gravity * Time.deltaTime;
 
+        Vector3 previousPosition = transform.position;
         controller.Move((velocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+        Vector3 displacement = transform.position - previousPosition;
+        displacement.y = 0f;
+        walkingThisFrame = controller.isGrounded && Vector3.Dot(displacement, target.normalized) > .00001f;
     }
 
     void OnGUI()
