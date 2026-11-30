@@ -45,21 +45,13 @@ public partial class CaseReportHUD : MonoBehaviour
         var dim = viewer.AddComponent<Image>(); dim.color = new Color(0f, 0f, 0f, 0.6f);
         viewer.AddComponent<Button>().onClick.AddListener(Close);   // 바깥(어두운 곳)을 누르면 닫힘
 
-<<<<<<< Updated upstream
-        var margins = NewRect("ReportMargins", viewer.transform);
-        float margin = (1f - reportScreenFraction) * .5f;
-        margins.anchorMin = Vector2.one * margin;
-        margins.anchorMax = Vector2.one * (1f - margin);
-        margins.offsetMin = margins.offsetMax = Vector2.zero;
-        var page = NewRect("Report", margins);
-=======
         var reportArea = NewRect("ReportArea", viewer.transform);
-        reportArea.anchorMin = new Vector2(0.04f, 0f);
-        reportArea.anchorMax = new Vector2(0.60f, 1f);
+        float verticalMargin = (1f - reportScreenFraction) * 0.5f;
+        reportArea.anchorMin = new Vector2(0.04f, verticalMargin);
+        reportArea.anchorMax = new Vector2(0.60f, 1f - verticalMargin);
         reportArea.offsetMin = reportArea.offsetMax = Vector2.zero;
 
         var page = NewRect("Report", reportArea);
->>>>>>> Stashed changes
         page.anchorMin = page.anchorMax = page.pivot = new Vector2(0.5f, 0.5f);
         var pimg = page.gameObject.AddComponent<RawImage>(); pimg.texture = report;
         pimg.raycastTarget = true;   // 보고서 위를 누르면 닫히지 않음
