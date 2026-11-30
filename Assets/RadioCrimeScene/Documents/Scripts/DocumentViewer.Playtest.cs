@@ -31,7 +31,21 @@ public partial class DocumentViewer
         public string[] cells;
     }
 
-    internal static string[] LoadWritersContacts() => LoadPlaytestDocuments()?.whiteboard?.contacts;
+    internal static string[] LoadWritersNotes()
+    {
+        var board = LoadPlaytestDocuments()?.whiteboard;
+        return board == null ? null : WritersNotes(board);
+    }
+
+    static string[] WritersNotes(EvidencePage page)
+    {
+        var lines = page.lines ?? Array.Empty<string>();
+        var notes = new string[lines.Length + 2];
+        Array.Copy(lines, notes, lines.Length);
+        notes[lines.Length] = page.handwritten;
+        notes[lines.Length + 1] = string.Join("\n", page.contacts ?? Array.Empty<string>());
+        return notes;
+    }
 
     static PlaytestDocuments LoadPlaytestDocuments()
     {
@@ -109,64 +123,75 @@ public partial class DocumentViewer
 
     void BuildWritersWhiteboard(EvidencePage page)
     {
-        Begin(980, new Color32(249, 250, 247, 255), font, 38);
-        var colors = new Color32[]
+        Begin(WritersWhiteboardLayout.BoardWidth, new Color32(225, 223, 214, 255), font, 24);
+        var messages = WritersNotes(page);
+        var layout = WritersWhiteboardLayout.Load();
+        if (layout == null || layout.Notes == null || layout.Notes.Length != messages.Length)
         {
-            new Color32(255, 235, 150, 255),
-            new Color32(247, 194, 204, 255),
-            new Color32(194, 223, 247, 255),
-            new Color32(202, 232, 174, 255)
-        };
-        float noteWidth = (width - 2 * pad - 30) / 2;
-        string[] lines = page.lines ?? Array.Empty<string>();
-        for (int i = 0; i < lines.Length; i += 2)
-        {
-            float leftHeight = AddWhiteboardNote(lines[i], pad, y, noteWidth,
-                                                colors[i % colors.Length], 2f);
-            float rightHeight = i + 1 < lines.Length
-                ? AddWhiteboardNote(lines[i + 1], pad + noteWidth + 30, y + 6, noteWidth,
-                                    colors[(i + 1) % colors.Length], -2f) + 6
-                : 0;
-            y += Mathf.Max(leftHeight, rightHeight) + 24;
+            foreach (string message in messages) T(message, 29, gap: 14);
+            End();
+            return;
         }
 
-        float handwrittenHeight = !string.IsNullOrEmpty(page.handwritten)
-            ? AddWhiteboardNote(page.handwritten, pad + 8, y + 8, noteWidth - 8,
-                                new Color32(255, 218, 168, 255), -2.5f) + 8
-            : 0;
-        float contactsHeight = page.contacts != null && page.contacts.Length > 0
-            ? AddWhiteboardNote(string.Join("\n", page.contacts), pad + noteWidth + 30, y, noteWidth,
-                                new Color32(255, 240, 169, 255), 1.5f)
-            : 0;
-        y += Mathf.Max(handwrittenHeight, contactsHeight) + 12;
+        const float boardHeight = WritersWhiteboardLayout.BoardHeight;
+        var frame = new Color32(141, 138, 127, 255);
+        Bar(0, 0, width, 11, frame);
+        Bar(0, 0, 11, boardHeight, frame);
+        Bar(width - 11, 0, 11, boardHeight, frame);
+        Bar(0, boardHeight - 16, width, 16, frame);
 
-        var frame = new Color32(155, 164, 164, 255);
-        float boardHeight = y + pad;
-        Bar(0, 0, width, 9, frame);
-        Bar(0, 0, 9, boardHeight, frame);
-        Bar(width - 9, 0, 9, boardHeight, frame);
-        Bar(0, boardHeight - 14, width, 14, frame);
+        for (int i = 0; i < messages.Length; i++)
+        {
+            var settings = layout.Notes[i];
+            float x = settings.position.x * width;
+            float top = settings.position.y * boardHeight;
+            float w = settings.size.x * width, h = settings.size.y * boardHeight;
+            var rotation = Quaternion.Euler(0, 0, settings.rotation);
+            var shadow = Bar(x + 4, top + 6, w, h, new Color32(58, 51, 39, 53));
+            shadow.localRotation = rotation;
+            var note = Bar(x, top, w, h, settings.color);
+            note.localRotation = rotation;
+
+            if (settings.paper == WritersWhiteboardLayout.Paper.Notebook)
+            {
+                for (int row = 1; row <= 5; row++)
+                {
+                    NoteDetail(note, 14, row * h / 6f, w - 27, 1, new Color32(109, 126, 122, 45));
+                    NoteDetail(note, 0, row * h / 6f - 3, 6, 6, new Color32(104, 101, 87, 110));
+                }
+            }
+            if (settings.paper == WritersWhiteboardLayout.Paper.StickyNote)
+                NoteDetail(note, 0, 0, w, h * .12f, new Color32(112, 92, 55, 22));
+
+            if (settings.fastener == WritersWhiteboardLayout.Fastener.Tape)
+            {
+                var tape = NoteDetail(note, w * .31f, -h * .062f, w * .35f, h * .15f, new Color32(192, 176, 145, 210));
+                tape.localRotation = Quaternion.Euler(0, 0, i % 2 == 0 ? 8 : -9);
+            }
+            else
+            {
+                var pin = NoteDetail(note, w * .5f - 5, h * .075f - 5, 12, 12, new Color32(105, 109, 101, 255));
+                pin.GetComponent<UnityEngine.UI.Image>().sprite = ring;
+                var shine = NoteDetail(note, w * .5f - 3, h * .075f - 4, 4, 4, new Color32(231, 226, 208, 255));
+                shine.GetComponent<UnityEngine.UI.Image>().sprite = ring;
+            }
+
+            var writing = MakeText(note, messages[i], w * .095f, h * .185f, w * .81f, h * .69f, 30,
+                new Color32(52, 46, 39, 255), TextAnchor.MiddleLeft, false, false, WritersWhiteboardLayout.Handwriting);
+            writing.resizeTextForBestFit = true;
+            writing.resizeTextMinSize = 16;
+            writing.resizeTextMaxSize = 30;
+            writing.verticalOverflow = UnityEngine.VerticalWrapMode.Truncate;
+        }
+        y = boardHeight - pad;
         End();
     }
 
-    float AddWhiteboardNote(string message, float x, float top, float noteWidth, Color32 paper, float tilt)
+    RectTransform NoteDetail(RectTransform note, float x, float top, float w, float h, Color color)
     {
-        var note = Bar(x, top, noteWidth, 0, paper);
-        var text = MakeText(note, message, 20, 23, noteWidth - 40, 0, 29,
-                            Ink, TextAnchor.UpperLeft, false, false, font);
-        float textHeight = Height(text, noteWidth - 40);
-        text.rectTransform.sizeDelta = new Vector2(noteWidth - 40, textHeight);
-        float noteHeight = Mathf.Max(106, textHeight + 46);
-        note.sizeDelta = new Vector2(noteWidth, noteHeight);
-        note.localRotation = Quaternion.Euler(0, 0, tilt);
-
-        var shadow = Bar(x + 5, top + 7, noteWidth, noteHeight, new Color32(47, 44, 36, 48));
-        shadow.localRotation = note.localRotation;
-        shadow.SetSiblingIndex(note.GetSiblingIndex());
-        var adhesive = Bar(0, 0, noteWidth, 16, new Color32(130, 100, 35, 24));
-        adhesive.SetParent(note, false);
-        adhesive.SetAsFirstSibling();
-        return noteHeight;
+        var detail = Bar(x, top, w, h, color);
+        detail.SetParent(note, false);
+        return detail;
     }
 
     void DrawEvidencePage(EvidencePage page, string docId)

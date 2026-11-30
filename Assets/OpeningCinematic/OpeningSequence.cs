@@ -87,8 +87,10 @@ public sealed class OpeningSequence : MonoBehaviour
     internal const string CaseNotebookPath = "OpeningCaseImages/NotebookBackground";
     internal const string CasePhotoEntryLabel = "클릭해서 현장조사";
     internal const string CasePhotoEntryFontPath = "Fonts/KCCBangJeongHwan";
+    internal const string HotelGymScenePath = "Assets/Scenes/HotelGym.unity";
     internal const string TeamGameScenePath = "Assets/Scenes/TeamGame.unity";
     internal const string MenuClickPath = "MenuUiClick";
+    internal const string DialogueButtonPath = "DialogueButton";
     internal const float MenuClickVolume = .45f;
     internal const float CasePhotoEntryCaptionGap = 40f;
     internal const float CasePhotoEntryCaptionHeight = 48f;
@@ -103,7 +105,7 @@ public sealed class OpeningSequence : MonoBehaviour
     {
         ("01. 호텔 헬스장",
             "투어 중이던 서커스단 배우가 호텔 헬스장에서 숨진 채 발견됐다.\n마지막으로 그를 본 사람은 누구였을까?",
-            "OpeningCaseImages/HotelGym", null),
+            "OpeningCaseImages/HotelGym", HotelGymScenePath),
         ("02. 비 오는 밤의 라디오",
         "2026년 11월 24일, 비가 내리던 밤. " +
         "이날 정규 라디오 방송을 진행한 DJ 강도윤이 방송국에서 숨진 채 발견되었다. " +
@@ -1595,6 +1597,9 @@ public sealed class OpeningSequence : MonoBehaviour
                 musicSource.Stop();
             director.Pause();
             dialogueStartedAt = Time.unscaledTime;
+            var dialogueSound = Resources.Load<AudioClip>(DialogueButtonPath);
+            if (dialogueSound && audioSource)
+                audioSource.PlayOneShot(dialogueSound);
         }
     }
 

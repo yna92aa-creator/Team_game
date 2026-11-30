@@ -80,6 +80,8 @@ public class DocumentClickTarget : MonoBehaviour
                     var target = t.GetComponent<DocumentClickTarget>();
                     if (target == null) target = t.gameObject.AddComponent<DocumentClickTarget>();
                     target.docId = docId;
+                    if (docId == DocumentViewer.WritersWhiteboard && !t.TryGetComponent<WritersWhiteboardProps>(out _))
+                        t.gameObject.AddComponent<WritersWhiteboardProps>();
                     if (docId == DocumentViewer.StudioBrokenUSB)
                         StudioSceneEvidence.EnsureBodyMarker(t);
                     found.Add(t.name);
@@ -119,6 +121,44 @@ public class DocumentClickTarget : MonoBehaviour
     void Start()
     {
         if (GetComponentInChildren<Collider>() == null) gameObject.AddComponent<BoxCollider>();
+        if (docId == DocumentViewer.Receipt) PlaceLeftoverChicken();
+    }
+
+    Material[] chickenMaterials;
+
+    void PlaceLeftoverChicken()
+    {
+        var model = Resources.Load<GameObject>("LeftoverChicken");
+        if (!model) return;
+
+        var receipt = GetComponentInChildren<Renderer>();
+        Vector3 tableSurface = receipt ? receipt.bounds.center : transform.position;
+        var chicken = Instantiate(model, tableSurface + new Vector3(-.28f, 0, .18f),
+                                  Quaternion.Euler(0, 11, 0), transform);
+        chicken.name = model.name;
+
+        var renderer = chicken.GetComponentInChildren<MeshRenderer>();
+        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (!renderer || !shader) return;
+
+        var materials = renderer.sharedMaterials;
+        chickenMaterials = new Material[materials.Length];
+        for (int i = 0; i < materials.Length; i++)
+        {
+            var source = materials[i];
+            if (!source || source.shader == shader) continue;
+            var material = new Material(shader) { color = source.color };
+            material.SetFloat("_Smoothness", .18f);
+            chickenMaterials[i] = materials[i] = material;
+        }
+        renderer.sharedMaterials = materials;
+    }
+
+    void OnDestroy()
+    {
+        if (chickenMaterials == null) return;
+        foreach (var material in chickenMaterials)
+            if (material) Destroy(material);
     }
 
     public void Open()

@@ -5,6 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -53,6 +54,7 @@ sealed class DeductionSubmissionUI : IDisposable
     static readonly Color SubmitRim = new Color32(141, 159, 145, 255);
     string suspectId;
     GameObject ownedEventSystem;
+    Action resetRequestSlide;
 
     public DeductionSubmissionUI(Transform owner, Suspect[] options,
         Action<PlayerAnswer> onSubmit, Action onResumeInvestigation, string scenePath)
@@ -157,7 +159,11 @@ sealed class DeductionSubmissionUI : IDisposable
         StudioSceneEvidence.CaptureReportPhoto(reportPhoto);
         SelectPage(reportPage);
     }
-    public void ShowRequest() => SelectPage(requestPage);
+    public void ShowRequest()
+    {
+        resetRequestSlide();
+        SelectPage(requestPage);
+    }
     public bool IsDeductionVisible => sheet.gameObject.activeSelf;
     public bool IsRequestVisible => requestPage.gameObject.activeSelf;
 
@@ -297,21 +303,54 @@ sealed class DeductionSubmissionUI : IDisposable
         colors.pressedColor = Color.black;
         colors.selectedColor = Color.black;
         photoButton.colors = colors;
-        photoButton.onClick.AddListener(() => onResumeInvestigation());
         var title = Label(page, "", .5075f, .66f, .94f, .765f, 40);
         title.color = new Color(.99f, .89f, .24f);
         title.fontStyle = FontStyles.Bold;
         var description = Label(page, "", .509f, .35f, .94f, .64f, 23, TextAlignmentOptions.TopLeft);
-        var briefing = OpeningSequence.CaseBriefings.First(item => item.ScenePath == scenePath);
-        title.text = briefing.Title;
-        description.text = briefing.Description;
-        photograph.texture = Resources.Load<Texture2D>(briefing.Photo);
-        photograph.color = photograph.texture ? Color.white : new Color(.13f, .13f, .14f);
-        float photoAspect = 600f / 338f;
-        float imageAspect = photograph.texture ? (float)photograph.texture.width / photograph.texture.height : photoAspect;
-        float width = Mathf.Min(1, photoAspect / imageAspect);
-        float height = Mathf.Min(1, imageAspect / photoAspect);
-        photograph.uvRect = new Rect((1 - width) / 2, (1 - height) / 2, width, height);
+        var briefings = OpeningSequence.CaseBriefings;
+        int currentCase = Array.FindIndex(briefings, item => item.ScenePath == scenePath);
+        int slide = Mathf.Max(0, currentCase);
+        AsyncOperation sceneLoad = null;
+
+        void ShowSlide()
+        {
+            var briefing = briefings[slide];
+            title.text = briefing.Title;
+            description.text = briefing.Description;
+            photoEntry.gameObject.SetActive(briefing.ScenePath != null);
+            photograph.texture = Resources.Load<Texture2D>(briefing.Photo);
+            photograph.color = photograph.texture ? Color.white : new Color(.13f, .13f, .14f);
+            const float photoAspect = 600f / 338f;
+            float imageAspect = photograph.texture ? (float)photograph.texture.width / photograph.texture.height : photoAspect;
+            float width = Mathf.Min(1, photoAspect / imageAspect);
+            float height = Mathf.Min(1, imageAspect / photoAspect);
+            photograph.uvRect = new Rect((1 - width) / 2, (1 - height) / 2, width, height);
+        }
+
+        resetRequestSlide = () =>
+        {
+            slide = Mathf.Max(0, currentCase);
+            ShowSlide();
+        };
+        photoButton.onClick.AddListener(() =>
+        {
+            if (sceneLoad != null) return;
+            if (slide == currentCase)
+                onResumeInvestigation();
+            else
+                sceneLoad = SceneManager.LoadSceneAsync(briefings[slide].ScenePath);
+        });
+        MakeButton(page, "다른 사건 보기", .73f, .035f, .875f, .105f, () =>
+        {
+            if (sceneLoad != null) return;
+            slide = (slide + 1) % briefings.Length;
+            ShowSlide();
+        });
+        MakeButton(page, "나가기", .885f, .035f, .98f, .105f, () =>
+        {
+            if (sceneLoad == null)
+                sceneLoad = SceneManager.LoadSceneAsync("Assets/Scenes/OpeningCinematic.unity");
+        });
         return backdrop;
     }
 

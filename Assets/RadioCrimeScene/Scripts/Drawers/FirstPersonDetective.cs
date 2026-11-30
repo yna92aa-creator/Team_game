@@ -142,7 +142,7 @@ public class FirstPersonDetective : MonoBehaviour
         if (radioEntry)
         {
             _cam.fieldOfView = RadioEntryFieldOfView;
-            PlayRadioCaseMusic();
+            PlayRadioCaseAmbience();
             SetupRadioCaseEffects();
         }
         SetCursorLocked(true);
@@ -154,11 +154,15 @@ public class FirstPersonDetective : MonoBehaviour
 
     // ───────────────────────── 세팅 ─────────────────────────
 
-    void PlayRadioCaseMusic()
+    void PlayRadioCaseAmbience()
     {
-        var source = CreateCaseAudio("RadioCaseMusic", .22f, true);
-        if (source)
-            source.Play();
+        var music = CreateCaseAudio("RadioCaseMusic", .22f, true);
+        // Keep the rain about 10 dB below the music in source gain.
+        var rain = CreateCaseAudio("RadioCaseRain", .07f, true);
+        if (music)
+            music.Play();
+        if (rain)
+            rain.Play();
     }
 
     AudioSource _walkingAudio, _doorAudio, _roomPromptAudio;
@@ -166,17 +170,23 @@ public class FirstPersonDetective : MonoBehaviour
 
     void SetupRadioCaseEffects()
     {
-        _walkingAudio = CreateCaseAudio("RadioCaseFootsteps", .24f, true);
+        _walkingAudio = CreateFootstepAudio(gameObject);
         _doorAudio = CreateCaseAudio("RadioCaseDoorOpen", .28f, false);
     }
 
-    AudioSource CreateCaseAudio(string resource, float volume, bool loop)
+    internal static AudioSource CreateFootstepAudio(GameObject owner) =>
+        CreateCaseAudio(owner, "RadioCaseFootsteps", .24f, true);
+
+    AudioSource CreateCaseAudio(string resource, float volume, bool loop) =>
+        CreateCaseAudio(gameObject, resource, volume, loop);
+
+    internal static AudioSource CreateCaseAudio(GameObject owner, string resource, float volume, bool loop)
     {
         var clip = Resources.Load<AudioClip>(resource);
         if (!clip)
             return null;
 
-        var source = gameObject.AddComponent<AudioSource>();
+        var source = owner.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.spatialBlend = 0f;
         source.loop = loop;
@@ -191,20 +201,20 @@ public class FirstPersonDetective : MonoBehaviour
             _doorAudio.Play();
     }
 
-    void UpdateWalkingAudio()
+    internal static void UpdateWalkingAudio(AudioSource source, bool moved, ref bool started)
     {
-        if (!_walkingAudio)
+        if (!source)
             return;
 
-        if (!_walkingThisFrame)
-            _walkingAudio.Pause();
-        else if (!_walkingAudioStarted)
+        if (!moved)
+            source.Pause();
+        else if (!started)
         {
-            _walkingAudio.Play();
-            _walkingAudioStarted = true;
+            source.Play();
+            started = true;
         }
         else
-            _walkingAudio.UnPause();
+            source.UnPause();
     }
 
     int AddSceneColliders()
@@ -456,7 +466,7 @@ public class FirstPersonDetective : MonoBehaviour
 
     void LateUpdate()
     {
-        UpdateWalkingAudio();
+        UpdateWalkingAudio(_walkingAudio, _walkingThisFrame, ref _walkingAudioStarted);
         _deductionEntry?.SetVisible(true, MobileTouchControls.Active,
             IsDeductionOpen, _deduction != null && _deduction.IsRequestOpen);
     }

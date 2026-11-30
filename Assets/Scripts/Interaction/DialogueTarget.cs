@@ -56,6 +56,7 @@ public class DialogueTarget : MonoBehaviour, IInteractable
         cam.SetParent(null, true);
         yield return Move(p0, r0, targetPos, targetRot);
         ShowUI();
+        PlayDialogueSound();
         busy = false;
     }
 
@@ -80,7 +81,14 @@ public class DialogueTarget : MonoBehaviour, IInteractable
     void Close()
     {
         if (busy || !IsTalking) return;
+        PlayDialogueSound();
         StartCoroutine(Back());
+    }
+
+    void PlayDialogueSound()
+    {
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+            FirstPersonDetective.PlayInteractionSound(OpeningSequence.DialogueButtonPath);
     }
 
     IEnumerator Back()

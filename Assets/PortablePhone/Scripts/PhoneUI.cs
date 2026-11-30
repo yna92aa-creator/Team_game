@@ -103,6 +103,8 @@ public partial class PhoneUI : MonoBehaviour
     RectTransform floatBtnRt;
     Text floatBtnLabel;
     bool magnifying;
+    AudioSource uiAudio;
+    AudioClip pickupClip, inspectClip, backClip;
     float magnify = 1f;
     float BaseScale => phoneHeightOnScreen / PH;
 
@@ -122,6 +124,14 @@ public partial class PhoneUI : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+        {
+            pickupClip = Resources.Load<AudioClip>("ItemPickup");
+            inspectClip = Resources.Load<AudioClip>("PhoneInspectTap");
+            backClip = Resources.Load<AudioClip>("PhoneBackPress");
+            uiAudio = gameObject.AddComponent<AudioSource>();
+            uiAudio.playOnAwake = false;
+        }
         Build();
         canvas.gameObject.SetActive(false);
     }
@@ -166,6 +176,7 @@ public partial class PhoneUI : MonoBehaviour
         originPos = ScreenToCanvas(worldPoint);
         ShowLock();
         IsOpen = true;
+        if (pickupClip) uiAudio.PlayOneShot(pickupClip);
         if (zoomRoutine != null) StopCoroutine(zoomRoutine);
         zoomRoutine = StartCoroutine(Zoom(true));
     }
@@ -453,12 +464,29 @@ public partial class PhoneUI : MonoBehaviour
     void Back()
     {
         if (browserPage.activeSelf) BrowserBack();
-        else if (galleryPhotoPage.activeSelf) SetPage(galleryPage);
-        else if (galleryPage.activeSelf) ShowHome();
-        else if (callHistoryPage.activeSelf) ShowHome();
-        else if (threadPage.activeSelf) ShowList();
-        else if (listPage.activeSelf) ShowHome();
+        else if (galleryPhotoPage.activeSelf)
+        {
+            PlayBackSound();
+            SetPage(galleryPage);
+        }
+        else if (threadPage.activeSelf) BackToMessageList();
+        else if (galleryPage.activeSelf || callHistoryPage.activeSelf || listPage.activeSelf)
+        {
+            PlayBackSound();
+            ShowHome();
+        }
         else Close();
+    }
+
+    void PlayBackSound()
+    {
+        if (backClip) uiAudio.PlayOneShot(backClip, .45f);
+    }
+
+    void BackToMessageList()
+    {
+        PlayBackSound();
+        ShowList();
     }
 
     void ShowList()
@@ -624,7 +652,7 @@ public partial class PhoneUI : MonoBehaviour
         dim.anchorMin = Vector2.zero; dim.anchorMax = Vector2.one; dim.offsetMin = dim.offsetMax = Vector2.zero;
         dimImg = dim.gameObject.AddComponent<Image>();
         dimImg.color = new Color(0, 0, 0, 0.55f);
-        Btn(dimImg, Close);
+        Btn(dimImg, Close, playTap: false);
 
         // 휴대폰 본체
         phoneRoot = NewRect("Phone", cgo.transform);
@@ -706,7 +734,7 @@ public partial class PhoneUI : MonoBehaviour
         Place(threadPanel, 0, 92, SW, SH - 92 - 200);
         var backText = Txt(threadPanel.transform, "‹", 14, 8, 70, 80, 64, Dark, TextAnchor.MiddleCenter, false);
         backText.raycastTarget = true;
-        Btn(backText, ShowList);
+        Btn(backText, BackToMessageList, playTap: false);
         threadTitle = Txt(threadPanel.transform, "", 88, 18, 640, 60, 34, Dark, TextAnchor.MiddleLeft, true);
 
         var viewport = NewRect("Viewport", threadPanel.transform);
@@ -729,7 +757,7 @@ public partial class PhoneUI : MonoBehaviour
         Place(navBar, 0, 0, SW, SH);
         AddNavButton("nav_recent", 168, () => Toast("최근 실행한 앱이 없습니다"));
         AddNavButton("nav_home", 364, ShowHome);
-        AddNavButton("nav_back", 560, Back);
+        AddNavButton("nav_back", 560, Back, playTap: false);
 
         // 토스트 (잠깐 뜨는 안내 문구)
         const float toastWidth = 568f, toastHeight = 84f;
@@ -821,7 +849,7 @@ public partial class PhoneUI : MonoBehaviour
         Place(panel, 0, 92, SW, panelH);
 
         // 위쪽 도구 막대: 뒤로 / 주소창 / 홈 / 방문 기록
-        ToolButton(panel, 12f, "뒤로", Load("nav_back"), BrowserBack);
+        ToolButton(panel, 12f, "뒤로", Load("nav_back"), BrowserBack, playTap: false);
         var field = Img(panel, "Address", 104, 12, 468, 72, rounded, new Color32(236, 234, 242, 255), true);
         Btn(field, () => Toast("네트워크에 연결되어 있지 않습니다"));
         addressText = Txt(field.transform, "", 26, 0, 468 - 52, 72, 24, Gray, TextAnchor.MiddleLeft, false);
@@ -843,10 +871,10 @@ public partial class PhoneUI : MonoBehaviour
     }
 
     // 아이콘 + 아래 작은 글씨 버튼 (도구 막대 한 칸: 너비 80)
-    Image ToolButton(RectTransform parent, float x, string label, Sprite sprite, UnityAction action)
+    Image ToolButton(RectTransform parent, float x, string label, Sprite sprite, UnityAction action, bool playTap = true)
     {
         var hit = Img(parent, label, x, 0, 80, 96, null, new Color(0, 0, 0, 0), true);
-        Btn(hit, action);
+        Btn(hit, action, playTap);
         var icon = Img(hit.transform, "Icon", 15, 8, 50, 50, sprite, Dark);
         Txt(hit.transform, label, 0, 62, 80, 28, 18, Gray, TextAnchor.MiddleCenter, false);
         return icon;
@@ -900,6 +928,7 @@ public partial class PhoneUI : MonoBehaviour
     // 바로 이전 화면으로. 브라우저 첫 화면에서 누르면 휴대폰 홈 화면으로 나간다
     void BrowserBack()
     {
+        PlayBackSound();
         if (browserStack.Count <= 1)
         {
             browserStack.Clear();
@@ -1163,10 +1192,10 @@ public partial class PhoneUI : MonoBehaviour
         return t;
     }
 
-    void AddNavButton(string icon, float x, UnityAction action)
+    void AddNavButton(string icon, float x, UnityAction action, bool playTap = true)
     {
         var image = Img(navBar, icon, x, NavY, NavButtonSize, NavButtonSize, Load(icon), Color.white, true);
-        Btn(image, action);
+        Btn(image, action, playTap);
 
         // Keep the press and drag on the button so a small touch wobble does not cancel the click.
         var drag = image.gameObject.AddComponent<DragScroll>();
@@ -1284,12 +1313,16 @@ public partial class PhoneUI : MonoBehaviour
         return t;
     }
 
-    static void Btn(Graphic target, UnityAction action)
+    void Btn(Graphic target, UnityAction action, bool playTap = true)
     {
         target.raycastTarget = true;
         var b = target.gameObject.AddComponent<Button>();
         b.targetGraphic = target;
-        b.onClick.AddListener(action);
+        b.onClick.AddListener(() =>
+        {
+            if (playTap && inspectClip) uiAudio.PlayOneShot(inspectClip, .25f);
+            action();
+        });
     }
 
     static void Clear(RectTransform parent)

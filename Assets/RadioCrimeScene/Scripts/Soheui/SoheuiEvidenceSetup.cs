@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 /// <summary>
 /// 문소희 자리(책상 4)의 증거물을 Play 시작 때 준비한다. 씬에 따로 놓을 것은 없다.
@@ -19,8 +18,6 @@ public class SoheuiEvidenceSetup : MonoBehaviour
 
     // 문소희 자리. 책상 1 = 오승재(C_), 책상 3 = 양명진(B_), 책상 2 = 테스트폰·공용 PC → 남은 책상 4
     const string DeskName = "책상 4";
-    const string ContactNoticeName = "StaffContactNotice";
-    const string WhiteboardName = "진행표";
     const string KeyboardName = "책상 4 키보드";
     const string CabinetName = "책상 4 서랍장";
     const string ChairName = "사무용 의자 4";
@@ -59,57 +56,12 @@ public class SoheuiEvidenceSetup : MonoBehaviour
         routine = null;   // 여기부터는 멈추지 않고 끝까지 (이름으로 찾으니 다시 돌아도 중복 생성 없음)
         var byName = CollectByName();
         SetupPhone(byName);
-        SetupContactNotice(byName);
         for (int i = 0; i < 30; i++)   // 서랍에 DrawerToggle 이 붙을 때까지 (보통 바로)
         {
             if (byName.TryGetValue(ScriptDrawerName, out var d) && d != null && d.GetComponent<Openable>() != null) break;
             yield return null;
         }
         SetupScript(byName);
-    }
-
-    static void SetupContactNotice(Dictionary<string, Transform> byName)
-    {
-        if (!byName.TryGetValue(WhiteboardName, out var board) ||
-            board.Find(ContactNoticeName) != null || !TryGetBounds(board, out var bounds)) return;
-
-        var notice = new GameObject(ContactNoticeName);
-        notice.transform.SetPositionAndRotation(
-            new Vector3(bounds.center.x + 0.18f, bounds.center.y + 0.12f, bounds.max.z + 0.005f),
-            Quaternion.Euler(0f, 180f, 0f));
-        SceneManager.MoveGameObjectToScene(notice, board.gameObject.scene);
-        notice.transform.SetParent(board, true);
-        Part(notice.transform, "Paper", Vector3.zero, new Vector3(0.29f, 0.19f, 0.003f),
-             MakeMaterial(board, new Color32(255, 249, 219, 255), null));
-
-        var contacts = DocumentViewer.LoadWritersContacts();
-        if (contacts == null) return;
-
-        var print = new GameObject("ContactList", typeof(RectTransform), typeof(Canvas));
-        var printRect = print.GetComponent<RectTransform>();
-        printRect.SetParent(notice.transform, false);
-        printRect.localPosition = new Vector3(0f, 0f, -0.004f);
-        printRect.localScale = Vector3.one * 0.0005f;
-        printRect.sizeDelta = new Vector2(540f, 350f);
-        print.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-
-        for (int i = 0; i < contacts.Length; i++)
-        {
-            var row = new GameObject("Contact", typeof(RectTransform), typeof(Text));
-            var rect = row.GetComponent<RectTransform>();
-            rect.SetParent(printRect, false);
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -62f - i * 74f);
-            rect.sizeDelta = new Vector2(460f, 58f);
-            var text = row.GetComponent<Text>();
-            text.font = GameFonts.Korean;
-            text.fontSize = 33;
-            text.fontStyle = FontStyle.Bold;
-            text.color = new Color32(42, 61, 77, 255);
-            text.alignment = TextAnchor.MiddleLeft;
-            text.raycastTarget = false;
-            text.text = contacts[i];
-        }
     }
 
     static Dictionary<string, Transform> CollectByName()

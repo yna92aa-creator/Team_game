@@ -30,7 +30,11 @@ namespace PortablePhone
         {
             var arrow = Txt(page, "‹", 14, 97, 70, 80, 64, Dark, TextAnchor.MiddleCenter, false);
             arrow.raycastTarget = true;
-            Btn(arrow, back);
+            Btn(arrow, () =>
+            {
+                PlayBackSound();
+                back();
+            }, playTap: false);
             Txt(page, title, 88, 104, 640, 66, 40, Dark, TextAnchor.MiddleLeft, true);
         }
 

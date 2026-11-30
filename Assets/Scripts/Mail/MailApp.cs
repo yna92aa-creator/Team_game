@@ -180,8 +180,15 @@ public partial class MailApp : MonoBehaviour
     public void Open()
     {
         if (IsOpen || busy) return;
+        PlayClickSound();
         if (fadeRoutine != null) StopCoroutine(fadeRoutine);
         fadeRoutine = StartCoroutine(OpenRoutine());
+    }
+
+    void PlayClickSound()
+    {
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+            PCClickTarget.PlayClickSound();
     }
 
     public void Close()
@@ -489,6 +496,7 @@ public partial class MailApp : MonoBehaviour
             btn.targetGraphic = bg;
             var cb = btn.colors; cb.highlightedColor = Color.white; cb.pressedColor = new Color(0.85f, 0.88f, 0.95f); cb.selectedColor = Color.white; cb.fadeDuration = 0.05f; btn.colors = cb;
             var captured = m;
+            btn.onClick.AddListener(PlayClickSound);
             btn.onClick.AddListener(() => Select(captured));
 
             Line(row, 0f, RowH - 1f, ColEnd, 1f, LineGray, stretchX: true);
@@ -640,6 +648,7 @@ public partial class MailApp : MonoBehaviour
         var b = rt.gameObject.AddComponent<UnityEngine.UI.Button>();
         b.targetGraphic = face;
         var cb = b.colors; cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f); cb.fadeDuration = 0.05f; b.colors = cb;
+        b.onClick.AddListener(PlayClickSound);
         b.onClick.AddListener(onClick);
         Color light = Color.white, dark = new Color32(64, 64, 64, 255), mid = new Color32(128, 128, 128, 255);
         Line(rt, 0f, 0f, w, 2f, light);            // 위
@@ -772,6 +781,7 @@ public partial class MailApp : MonoBehaviour
         wifiDismiss = dismiss.gameObject;
         var dImg = dismiss.gameObject.AddComponent<Image>(); dImg.color = new Color(0f, 0f, 0f, 0f);
         var dBtn = dismiss.gameObject.AddComponent<UnityEngine.UI.Button>(); dBtn.targetGraphic = dImg; dBtn.transition = Selectable.Transition.None;
+        dBtn.onClick.AddListener(PlayClickSound);
         dBtn.onClick.AddListener(() => SetWifiPopup(false));
 
         wifiPopupRt = Rect(window, "WifiPopup", ClockRight - WifiW, 300f, WifiW, 300f);
@@ -785,6 +795,7 @@ public partial class MailApp : MonoBehaviour
         var back = Icon(head, MailIcons.BackArrow, 30f, WifiHeaderH * 0.5f, 28f);
         back.color = Color.white; back.raycastTarget = true;
         var backBtn = back.gameObject.AddComponent<UnityEngine.UI.Button>(); backBtn.targetGraphic = back;
+        backBtn.onClick.AddListener(PlayClickSound);
         backBtn.onClick.AddListener(() => SetWifiPopup(false));   // ← 누르면 와이파이 창 닫힘
         Label(head, "Title", "Wi-Fi", 26, Color.white, TextAnchor.MiddleLeft, FontStyle.Normal, 62f, 0f, 200f, WifiHeaderH);
 
@@ -860,6 +871,7 @@ public partial class MailApp : MonoBehaviour
         Label(b, "Text", "연결", 21, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal, 0f, 0f, 112f, 40f);
         var btn = b.gameObject.AddComponent<UnityEngine.UI.Button>(); btn.targetGraphic = bImg;
         string target = name;
+        btn.onClick.AddListener(PlayClickSound);
         btn.onClick.AddListener(() => { formWifi = target; formWrong = false; showPassword = false; hoverWifi = null; RebuildWifiRows(); FocusPassword(); });
         b.gameObject.SetActive(false);
 
@@ -916,6 +928,7 @@ public partial class MailApp : MonoBehaviour
         tick.gameObject.SetActive(showPassword);
         Label(chk, "Text", "암호 표시", 20, WifiText2, TextAnchor.MiddleLeft, FontStyle.Normal, 28f, 0f, 170f, 30f);
         var chkBtn = chk.gameObject.AddComponent<UnityEngine.UI.Button>(); chkBtn.targetGraphic = chkBg;
+        chkBtn.onClick.AddListener(PlayClickSound);
         chkBtn.onClick.AddListener(() =>
         {
             showPassword = !showPassword;
@@ -966,6 +979,7 @@ public partial class MailApp : MonoBehaviour
         Label(rt, "Text", label, 22, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal, 0f, 0f, w, h);
         var b = rt.gameObject.AddComponent<UnityEngine.UI.Button>(); b.targetGraphic = img;
         var cb = b.colors; cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f); cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f); cb.selectedColor = Color.white; b.colors = cb;
+        b.onClick.AddListener(PlayClickSound);
         b.onClick.AddListener(onClick);
     }
 
@@ -1026,7 +1040,9 @@ public partial class MailApp : MonoBehaviour
             var rt = Rect(side, it.v.ToString(), 2f, y, SideW - 4f, 52f);
             var bg = rt.gameObject.AddComponent<Image>(); bg.color = Color.clear;
             var b = rt.gameObject.AddComponent<UnityEngine.UI.Button>(); b.targetGraphic = bg; b.transition = Selectable.Transition.None;
-            var view = it.v; b.onClick.AddListener(() => { searchText = ""; searchField.text = ""; ShowView(view); });
+            var view = it.v;
+            b.onClick.AddListener(PlayClickSound);
+            b.onClick.AddListener(() => { searchText = ""; searchField.text = ""; ShowView(view); });
             var icon = Icon(rt, it.icon, 34f, 26f, 28f);
             var label = Label(rt, "Label", "", 23, TextDark, TextAnchor.MiddleLeft, FontStyle.Normal, 62f, 0f, SideW - 70f, 52f);
             folderButtons[it.v] = (bg, label, icon);
@@ -1145,6 +1161,7 @@ public partial class MailApp : MonoBehaviour
             var button = close.gameObject.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic = hit;
             button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(PlayClickSound);
             button.onClick.AddListener(CloseAttachment);
         }
 
@@ -1169,6 +1186,7 @@ public partial class MailApp : MonoBehaviour
         var chatBtn = chatIcon.gameObject.AddComponent<UnityEngine.UI.Button>();
         chatBtn.targetGraphic = chatIcon;
         var ccb = chatBtn.colors; ccb.highlightedColor = new Color(0.75f, 0.75f, 0.75f, 1f); ccb.pressedColor = new Color(0.55f, 0.55f, 0.55f, 1f); ccb.selectedColor = Color.white; chatBtn.colors = ccb;
+        chatBtn.onClick.AddListener(PlayClickSound);
         chatBtn.onClick.AddListener(() => SetMessengerOpen(true));
         statusMiddle = Label(p2, "T", "", 21, TextDark, TextAnchor.MiddleLeft, FontStyle.Normal, 18f, 0f, 1180f, StatusH);
         // 네트워크 전용 칸 (가운데 칸과 시계 칸 사이): 지구본⊘ / 와이파이 — 누르면 와이파이 창
@@ -1178,6 +1196,7 @@ public partial class MailApp : MonoBehaviour
         var netBtn = netIcon.gameObject.AddComponent<UnityEngine.UI.Button>();
         netBtn.targetGraphic = netIcon;
         var ncb = netBtn.colors; ncb.highlightedColor = new Color(0.75f, 0.75f, 0.75f, 1f); ncb.pressedColor = new Color(0.55f, 0.55f, 0.55f, 1f); ncb.selectedColor = Color.white; netBtn.colors = ncb;
+        netBtn.onClick.AddListener(PlayClickSound);
         netBtn.onClick.AddListener(ToggleWifiPopup);
         var p3 = Rect(window, "StatusClock", 1459f, StatusY, 84f, StatusH); Sunken(p3);
         Label(p3, "T", database != null ? database.clockText : "11:20", 21, TextDark, TextAnchor.MiddleCenter, FontStyle.Normal, 0f, 0f, 84f, StatusH);
@@ -1514,6 +1533,7 @@ public partial class MailApp : MonoBehaviour
         cb.normalColor = Color.white; cb.highlightedColor = Color.white; cb.selectedColor = Color.white;
         cb.pressedColor = flat ? new Color(0.6f, 0.6f, 0.6f, 1f) : new Color(0.78f, 0.78f, 0.78f, 1f);
         cb.fadeDuration = 0.05f; b.colors = cb;
+        b.onClick.AddListener(PlayClickSound);
         b.onClick.AddListener(onClick);
         if (!string.IsNullOrEmpty(label))
             Label(rt, "Text", label, size, TextDark, align, bold ? FontStyle.Bold : FontStyle.Normal, 0f, 0f, w, h);

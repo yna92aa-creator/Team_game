@@ -92,6 +92,8 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
         else if (captureFromCamera) photo = Capture();
         else if (photo == null) photo = FindPhoto();
         if (photo == null) return;
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+            FirstPersonDetective.PlayInteractionSound("ItemPickup");
         if (root == null) Build();
         photoRt.GetComponent<RawImage>().texture = photo;
         secondPhotoInFront = false;

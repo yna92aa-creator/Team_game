@@ -10,7 +10,7 @@ sealed class DeductionEntryUI
     readonly GameObject root;
     readonly Canvas canvas;
     readonly RectTransform area, report, request;
-    readonly TMP_Text label, shortcut, requestLabel;
+    readonly TMP_Text label, shortcut;
     readonly Texture2D icon;
 
     public DeductionEntryUI(Transform owner, Action onOpen, Action onReport, Action onRequest, Texture2D folderIcon = null)
@@ -27,7 +27,7 @@ sealed class DeductionEntryUI
         scaler.referenceResolution = new Vector2(1280, 720);
         scaler.matchWidthOrHeight = 0.5f;
 
-        area = MakeFolder("최종 추리", -20, new Color32(160, 188, 206, 255), onOpen, out var deductionLabel);
+        area = MakeFolder("최종 추리", -128, new Color32(160, 188, 206, 255), onOpen, out var deductionLabel);
         label = deductionLabel;
         var key = DeductionSubmissionUI.Rect("F8 key", area, .15f, .68f, .85f, .92f);
         shortcut = key.gameObject.AddComponent<TextMeshProUGUI>();
@@ -39,8 +39,7 @@ sealed class DeductionEntryUI
         shortcut.raycastTarget = false;
 
         report = MakeFolder("사건 보고서", -236, new Color32(225, 185, 124, 255), onReport, out _);
-        request = MakeFolder("나가기", -128, new Color32(179, 197, 173, 255), onRequest, out var caption);
-        requestLabel = caption;
+        request = MakeFolder("나가기", -20, new Color32(179, 197, 173, 255), onRequest, out _);
 
         if (EventSystem.current == null)
         {
@@ -84,11 +83,7 @@ sealed class DeductionEntryUI
             shortcut.font = DeductionSubmissionUI.ShortcutFont;
         }
         canvas.sortingOrder = deductionOpen ? 1201 : 100;
-        root.SetActive(visible);
-        area.gameObject.SetActive(!requestOpen);
-        report.gameObject.SetActive(!requestOpen);
-        requestLabel.text = requestOpen ? "사건현장" : "나가기";
-        request.anchoredPosition = new Vector2(requestOpen ? -20 : -128, -20);
+        root.SetActive(visible && !requestOpen);
         var key = shortcut.gameObject;
         if (key.activeSelf == touch)
             key.SetActive(!touch);

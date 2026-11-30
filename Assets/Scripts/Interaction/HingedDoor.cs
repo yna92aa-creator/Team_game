@@ -9,10 +9,16 @@ public class HingedDoor : MonoBehaviour, IInteractable
     Quaternion closedRotation;
     float progress;
     MeshRenderer gapSeal;
+    AudioSource openAudio;
 
     public bool IsOpen { get; private set; }
 
-    void Awake() => closedRotation = transform.localRotation;
+    void Awake()
+    {
+        closedRotation = transform.localRotation;
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+            openAudio = FirstPersonDetective.CreateCaseAudio(gameObject, "StorageRoomDoorOpen", .28f, false);
+    }
 
     void Start()
     {
@@ -55,7 +61,11 @@ public class HingedDoor : MonoBehaviour, IInteractable
             gapSeal.enabled = progress == 0f && pairedDoor.progress == 0f;
     }
 
-    public void Interact() => IsOpen = !IsOpen;
+    public void Interact()
+    {
+        IsOpen = !IsOpen;
+        if (IsOpen && openAudio) openAudio.Play();
+    }
 
     void Update()
     {
