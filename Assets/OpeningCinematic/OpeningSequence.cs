@@ -121,7 +121,7 @@ public sealed class OpeningSequence : MonoBehaviour
     float dialogueStartedAt = -1;
     GUIStyle presentationButton, dialogueBody, dialogueSpeaker, caseTitle, caseDescription;
     Texture2D detectiveSilhouette;
-    const string DetectiveLine = "오늘도 출근했군. 오늘 너가 맡은 사건들의 사건보고서다. 내가 할 일이 없게 최대한 일을 마무리하고 와주게.  기대하겠네";
+    const string DetectiveLine = "오늘도 출근했군. 오늘 네가 맡은 사건들의 사건보고서다. 내가 할 일이 없게 최대한 일을 마무리하고 와주게.  기대하겠네";
     const float TitleZoomSeconds = 1.32f;
     const double OpeningPlaybackSpeed = 1.25;
     const float OpeningMusicFadeSeconds = 1f;
@@ -237,6 +237,8 @@ public sealed class OpeningSequence : MonoBehaviour
             musicSource.volume = openingMusicVolume;
         }
         ready = true;
+        // Keep a relaxed hand shape while reaching for and lifting the folder.
+        characterRig?.HoldRelaxedFingers();
         Apply(0, 0, 0);
 
         director = GetComponent<PlayableDirector>();
@@ -355,6 +357,7 @@ public sealed class OpeningSequence : MonoBehaviour
 
         AlignDoor(door);
         AlignDoor(otherDoor);
+        SealFrontDoor(door, otherDoor);
         if (parts.TryGetValue("Entrance step", out var landing))
             ExtendLanding(landing);
         closedDoor = door.rotation;
@@ -416,6 +419,58 @@ public sealed class OpeningSequence : MonoBehaviour
                 part.position += correction;
             return;
         }
+    }
+
+    static Renderer DoorLeaf(Transform pivot)
+    {
+        foreach (var leaf in pivot.GetComponentsInChildren<Renderer>())
+            if (leaf.name.StartsWith("Door leaf", StringComparison.Ordinal))
+                return leaf;
+        return null;
+    }
+
+    // Cover the slits between the two leaves and around the frame so the lit hall doesn't show through.
+    void SealFrontDoor(Transform pivot, Transform otherPivot)
+    {
+        var leaf = DoorLeaf(pivot);
+        var otherLeaf = DoorLeaf(otherPivot);
+        if (!leaf || !otherLeaf)
+            return;
+
+        Bounds both = leaf.bounds;
+        both.Encapsulate(otherLeaf.bounds);
+        Vector3 right = frame * Vector3.right;
+        Vector3 outward = Vector3.ProjectOnPlane(both.center - origin, Vector3.up);
+        outward = Vector3.Dot(outward, frame * Vector3.forward) >= 0 ? frame * Vector3.forward : frame * Vector3.back;
+        float halfWidth = Mathf.Abs(Vector3.Dot(both.extents, new Vector3(Mathf.Abs(right.x), 0, Mathf.Abs(right.z))));
+        float halfDepth = Mathf.Abs(Vector3.Dot(both.extents, new Vector3(Mathf.Abs(outward.x), 0, Mathf.Abs(outward.z))));
+        Vector3 face = both.center + outward * halfDepth;
+        float height = both.size.y;
+        var rotation = Quaternion.LookRotation(outward, Vector3.up);
+        var material = leaf.sharedMaterial;
+
+        Transform Strip(string name, Vector3 centre, Vector3 size, Transform parent)
+        {
+            var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            strip.name = name;
+            Destroy(strip.GetComponent<Collider>());
+            strip.GetComponent<Renderer>().sharedMaterial = material;
+            strip.transform.SetPositionAndRotation(centre, rotation);
+            strip.transform.localScale = size;
+            strip.transform.SetParent(parent, true);
+            return strip.transform;
+        }
+
+        float m = metres;
+        // Centre cover rides on one leaf so it swings open with it.
+        // Fixed stops just outside the leaves on both sides and across the top.
+        float stopWidth = .07f * m;
+        Vector3 stopCentre = face + outward * (.01f * m) + Vector3.up * (.03f * m);
+        foreach (float side in new[] { -1f, 1f })
+            Strip("Front door stop", stopCentre + right * side * (halfWidth + stopWidth * .5f - .015f * m),
+                new Vector3(stopWidth, height + .06f * m, .02f * m), pivot.parent);
+        Strip("Front door head stop", face + outward * (.01f * m) + Vector3.up * (height * .5f + .02f * m),
+            new Vector3(2 * halfWidth + 2 * stopWidth, .07f * m, .02f * m), pivot.parent);
     }
 
     void ExtendLanding(Transform landing)
@@ -901,7 +956,7 @@ public sealed class OpeningSequence : MonoBehaviour
             Vector3 towardPage = Vector3.ProjectOnPlane(paperRenderer.bounds.center - contact, pageNormal).normalized;
 
             // Thumb pad rests on the front cover; the index presses the back cover.
-            thumbContact = contact + (towardPage * .045f + pageNormal * .016f) * metres;
+            thumbContact = contact + (towardPage * .028f + pageNormal * .012f) * metres;
             indexContact = contact + towardPage * (.075f * metres) -
                 pageNormal * (paperThickness + .014f * metres);
             grip += (towardPage * .010f - pageNormal * .066f) * (metres * paperPinch);

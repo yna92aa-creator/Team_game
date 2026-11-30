@@ -190,6 +190,18 @@ internal sealed class OpeningBoyRig
         forearm.rotation = Quaternion.FromToRotation(wrist.position - forearm.position, target - forearm.position) * forearm.rotation;
         wrist.rotation = gripRotation;
 
+        // While holding the folder, keep one fixed hand shape and let only the arm move.
+        if (!doorReach && heldFingers != null)
+        {
+            index[0].localPosition = heldIndexPosition;
+            for (int i = 0; i < fingers.Count; i++)
+                fingers[i].bone.localRotation = heldFingers[i];
+            // Rest just the thumb on the front cover, near its lower edge.
+            if (paperPinch > 0)
+                FitFingertip(thumb, thumbTip, thumbContact, paperPinch);
+            return;
+        }
+
         index[0].localPosition = indexRestPosition;
         foreach (var finger in fingers)
         {
@@ -229,6 +241,22 @@ internal sealed class OpeningBoyRig
                 FitFingertip(digit, freeFingerTips[i], supportPoint, paperPinch);
             }
         }
+    }
+
+    Quaternion[] heldFingers;
+    Vector3 heldIndexPosition;
+
+    // Use a relaxed, slightly curled hand (like the walking pose) for the whole folder pick-up.
+    public void HoldRelaxedFingers()
+    {
+        heldFingers = new Quaternion[fingers.Count];
+        for (int i = 0; i < fingers.Count; i++)
+        {
+            var finger = fingers[i];
+            float amount = System.Array.IndexOf(thumb, finger.bone) >= 0 ? .45f : .38f;
+            heldFingers[i] = finger.rest * Quaternion.AngleAxis(amount * finger.maxDegrees, finger.curlAxis);
+        }
+        heldIndexPosition = indexRestPosition;
     }
 
     void AimStraightThumb(Vector3 contact, float weight)

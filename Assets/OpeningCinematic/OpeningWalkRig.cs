@@ -108,9 +108,24 @@ internal sealed class OpeningWalkRig
             }
         }
 
+        // The little finger is the chain that starts furthest from the thumb.
+        Transform little = null;
+        float furthest = float.MinValue;
+        foreach (Transform chain in hand)
+        {
+            float distance = Vector3.Distance(chain.position, thumb.position);
+            if (distance > furthest)
+            {
+                furthest = distance;
+                little = chain;
+            }
+        }
+
         foreach (Transform chain in hand)
         {
             bool isThumb = chain == thumb;
+            // Curl the little finger a bit more; on the right hand it is a single bone.
+            float extra = chain != little ? 1f : chain.childCount > 0 ? 1.2f : 1.8f;
             int joint = 0;
             for (var bone = chain; bone; bone = bone.childCount > 0 ? bone.GetChild(0) : null, joint++)
             {
@@ -120,7 +135,7 @@ internal sealed class OpeningWalkRig
                 Vector3 axis = Vector3.Cross(along.normalized, palm);
                 if (axis.sqrMagnitude < .0001f)
                     continue;
-                float degrees = isThumb ? 10f : joint switch { 0 => 22f, 1 => 34f, _ => 22f };
+                float degrees = isThumb ? 10f : extra * joint switch { 0 => 22f, 1 => 34f, _ => 22f };
                 var localAxis = bone.InverseTransformDirection(axis.normalized);
                 fingers.Add((bone, bone.localRotation * Quaternion.AngleAxis(degrees, localAxis)));
             }
