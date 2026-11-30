@@ -70,7 +70,8 @@ public class FirstPersonWalker : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
-        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath ||
+            gameObject.scene.path == OpeningSequence.HotelGymScenePath)
             walkingAudio = FirstPersonDetective.CreateFootstepAudio(gameObject);
         interactor = GetComponent<TapInteractor>();
         if (cameraRoot == null && Camera.main != null) cameraRoot = Camera.main.transform.parent;
