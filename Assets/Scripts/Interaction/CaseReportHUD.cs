@@ -18,6 +18,8 @@ public class CaseReportHUD : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { activeHud = null; }
 
+    internal static bool ContainsFolder(Vector2 position) => activeHud && activeHud.folders?.Contains(position) == true;
+
     GameObject viewer;
     FirstPersonWalker walker;
     Canvas controls;
