@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -8,17 +7,18 @@ using UnityEngine.InputSystem;
 [DefaultExecutionOrder(-100)]
 public sealed class HotelGymEvidence : MonoBehaviour
 {
-    const string ResourceFolder = "HotelGymEvidence";
-    static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-    static readonly (string ObjectName, string Label)[] Clues =
+    [Serializable]
+    struct Clue
     {
-        ("Note_Note", "메모"),
-        ("Lipstick", "립스틱"),
-        ("DrugCase_1", "약통"),
-        ("Cup_Lip", "컵"),
-        ("Magazine_Interview", "인터뷰 잡지")
-    };
+        public string objectName;
+        public string label;
+        public Texture2D image;
+        public Texture2D image2;
+        public Texture2D image3;
+        public Texture2D image4;
+    }
 
+    [SerializeField] Clue[] clues;
     [SerializeField] Transform cafe;
     [SerializeField] FirstPersonWalker walker;
     [SerializeField] TapInteractor interactor;
@@ -26,12 +26,14 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     Font font;
     int selected = -1;
-    Texture2D photo;
-    string document;
-#if UNITY_EDITOR
-    string status;
-#endif
-    Vector2 scroll;
+    const float ScreenFill = 0.9f;
+    const float AnimationSeconds = 0.22f;
+    float openedAt;
+    int openedFrame;
+    GUIStyle hintStyle;
+    DeductionManager deduction;
+    DeductionEntryUI caseMenu;
+    bool menuPaused;
 
     void Awake()
     {
@@ -41,6 +43,13 @@ public sealed class HotelGymEvidence : MonoBehaviour
         {
             Debug.LogError("The hotel scene is missing its cafe model.", this);
             return;
+        }
+
+        // Imported scene cameras can draw over the player's first-person view.
+        foreach (var camera in cafe.GetComponentsInChildren<Camera>(true))
+        {
+            if (camera.targetTexture == null)
+                camera.enabled = false;
         }
 
         MeshRenderer floor = null;
@@ -61,12 +70,13 @@ public sealed class HotelGymEvidence : MonoBehaviour
                 case "MainDoor_1":
                 case "SubDoor_1":
                 case "SubDoor_2":
+                case "StorageDoor":
                     AddDoor(filter.transform);
                     break;
             }
 
             string clueName = filter.name == "Note" ? "Note_Note" : filter.name;
-            int index = Array.FindIndex(Clues, clue => clue.ObjectName == clueName);
+            int index = Array.FindIndex(clues, clue => clue.objectName == clueName);
             if (index >= 0)
                 filter.gameObject.AddComponent<HotelGymClue>().Initialize(this, index);
         }
@@ -95,16 +105,18 @@ public sealed class HotelGymEvidence : MonoBehaviour
         hinge.gameObject.AddComponent<HingedDoor>();
     }
 
+    void Start()
+    {
+        deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
+        caseMenu = new DeductionEntryUI(transform, ToggleDeduction, null, ToggleExit);
+    }
+
     internal void Open(int index)
     {
-        if (selected >= 0) return;
+        if (selected >= 0 || index < 0 || index >= clues.Length || !clues[index].image) return;
         selected = index;
-#if UNITY_EDITOR
-        status = null;
-#endif
-        scroll = Vector2.zero;
-        var asset = Resources.Load<TextAsset>(ResourcePath(index));
-        Show(asset ? Decode(asset.bytes) : default);
+        openedAt = Time.unscaledTime;
+        openedFrame = Time.frameCount;
         interactor.enabled = false;
         walker.enabled = false;
         touchControls.SetActive(false);
@@ -113,7 +125,6 @@ public sealed class HotelGymEvidence : MonoBehaviour
     void Close()
     {
         selected = -1;
-        Show(default);
         touchControls.SetActive(!FirstPersonWalker.UsesDesktopMouse);
         interactor.enabled = true;
         walker.enabled = true;
@@ -122,38 +133,71 @@ public sealed class HotelGymEvidence : MonoBehaviour
 #if ENABLE_INPUT_SYSTEM
     void Update()
     {
-        if (selected >= 0 && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
-            Close();
+        if (selected < 0)
+        {
+            if (!deduction.IsRequestOpen && Keyboard.current?.f8Key.wasPressedThisFrame == true)
+                OpenDeduction();
+            SetMenuPaused(deduction.IsOpen);
+            caseMenu.SetVisible(true, !FirstPersonWalker.UsesDesktopMouse,
+                deduction.IsOpen, deduction.IsRequestOpen);
+            return;
+        }
+
+        caseMenu.SetVisible(false, false);
+        if (Time.frameCount == openedFrame) return;
+        var keyboard = Keyboard.current;
+        bool keyboardClose = keyboard != null &&
+            (keyboard.escapeKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame);
+        bool pointerClose = Mouse.current?.leftButton.wasPressedThisFrame == true ||
+                            Touchscreen.current?.primaryTouch.press.wasPressedThisFrame == true;
+        if (keyboardClose || pointerClose) Close();
     }
 #endif
 
-    static string ResourcePath(int index) => $"{ResourceFolder}/{Clues[index].ObjectName}";
-
-    static (Texture2D Photo, string Document) Decode(byte[] bytes)
+    void ToggleDeduction()
     {
-        bool image = bytes.Length >= 4 &&
-            ((bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) ||
-             (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF));
-        if (!image)
-            return (null, Utf8.GetString(bytes).TrimStart('\uFEFF'));
-
-        var texture = new Texture2D(2, 2);
-        if (ImageConversion.LoadImage(texture, bytes, true))
-            return (texture, null);
-
-        Destroy(texture);
-        throw new FormatException("사진을 읽을 수 없습니다.");
+        if (deduction.IsDeductionPageOpen)
+        {
+            deduction.Close();
+            SetMenuPaused(false);
+            return;
+        }
+        OpenDeduction();
     }
 
-    void Show((Texture2D Photo, string Document) content)
+    void OpenDeduction()
     {
-        if (photo) Destroy(photo);
-        (photo, document) = content;
+        deduction.Open();
+        deduction.ShowDeduction();
+        SetMenuPaused(true);
     }
 
-    void OnDestroy()
+    void ToggleExit()
     {
-        if (photo) Destroy(photo);
+        if (deduction.IsRequestOpen)
+            deduction.Close();
+        else
+        {
+            deduction.Open();
+            deduction.ShowRequest();
+        }
+        SetMenuPaused(deduction.IsOpen);
+    }
+
+    void SetMenuPaused(bool paused)
+    {
+        if (menuPaused == paused) return;
+        menuPaused = paused;
+        interactor.enabled = !paused;
+        walker.enabled = !paused;
+        touchControls.SetActive(!paused && !FirstPersonWalker.UsesDesktopMouse);
+    }
+
+    void OnDisable()
+    {
+        caseMenu?.SetVisible(false, false);
+        deduction?.Close();
+        SetMenuPaused(false);
     }
 
     void OnGUI()
@@ -173,76 +217,100 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void DrawEvidence()
     {
-        float width = Mathf.Min(Screen.width - 32, 720);
-        float height = Mathf.Min(Screen.height - 32, 640);
-        var area = new Rect((Screen.width - width) / 2, (Screen.height - height) / 2, width, height);
-        GUILayout.BeginArea(area, GUI.skin.box);
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(Clues[selected].Label);
-        if (GUILayout.Button("닫기", GUILayout.Width(70)))
-        {
-            Close();
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
-            return;
-        }
-        GUILayout.EndHorizontal();
+        Clue clue = clues[selected];
+        if (!clue.image) return;
 
-        if (photo)
-            GUI.DrawTexture(new Rect(12, 42, width - 24, height - 108), photo, ScaleMode.ScaleToFit);
-        else if (document != null)
-        {
-            scroll = GUILayout.BeginScrollView(scroll);
-            GUILayout.Label(document, new GUIStyle(GUI.skin.label) { wordWrap = true, richText = false });
-            GUILayout.EndScrollView();
-        }
+        float progress = Mathf.Clamp01((Time.unscaledTime - openedAt) / AnimationSeconds);
+        float eased = 1f - Mathf.Pow(1f - progress, 3f);
+
+        GUI.depth = -100;
+        GUI.color = new Color(0f, 0f, 0f, 0.8f * eased);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+
+        if (clue.image2)
+            DrawImageGrid(clue, eased);
         else
-            GUILayout.Label("등록된 단서 자료가 없습니다.");
+            DrawSingleImage(clue.image, eased);
 
-#if UNITY_EDITOR
-        GUILayout.FlexibleSpace();
-        if (GUILayout.Button("단서 파일 업로드")) Upload();
-        if (!string.IsNullOrEmpty(status)) GUILayout.Label(status);
-#endif
-        GUILayout.EndArea();
+        DrawCloseHint(eased);
+        GUI.color = Color.white;
     }
 
-#if UNITY_EDITOR
-    void Upload()
+    static void DrawSingleImage(Texture2D image, float scale)
     {
-        string source = UnityEditor.EditorUtility.OpenFilePanelWithFilters(
-            "단서 파일 선택", "", new[] { "사진 및 UTF-8 문서", "png,jpg,jpeg,txt,md" });
-        if (string.IsNullOrEmpty(source)) return;
-
-        (Texture2D Photo, string Document) content = default;
-        try
+        float aspect = image.width / (float)Mathf.Max(1, image.height);
+        float height = Screen.height * ScreenFill;
+        float width = height * aspect;
+        float maxWidth = Screen.width * 0.96f;
+        if (width > maxWidth)
         {
-            byte[] bytes = System.IO.File.ReadAllBytes(source);
-            content = Decode(bytes);
-            string extension = System.IO.Path.GetExtension(source).ToLowerInvariant();
-            bool expectsPhoto = extension == ".png" || extension == ".jpg" || extension == ".jpeg";
-            if (expectsPhoto ? !content.Photo
-                : (extension != ".txt" && extension != ".md") || content.Document == null)
-                throw new FormatException("PNG, JPG, UTF-8 TXT 또는 MD 파일을 선택하세요.");
-
-            string assetPath = $"Assets/Resources/{ResourcePath(selected)}.bytes";
-            string destination = System.IO.Path.Combine(Application.dataPath, assetPath.Substring("Assets/".Length));
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destination));
-            System.IO.File.WriteAllBytes(destination, bytes);
-            UnityEditor.AssetDatabase.ImportAsset(assetPath, UnityEditor.ImportAssetOptions.ForceSynchronousImport);
-            Show(content);
-            content = default;
-            status = "프로젝트에 저장했습니다.";
+            width = maxWidth;
+            height = width / aspect;
         }
-        catch (Exception error) when (error is System.IO.IOException || error is UnauthorizedAccessException ||
-                                      error is FormatException || error is DecoderFallbackException)
+
+        width *= scale;
+        height *= scale;
+        var imageRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+        DrawFramedImage(image, imageRect, scale);
+    }
+
+    static void DrawImageGrid(Clue clue, float scale)
+    {
+        Texture2D[] images = { clue.image, clue.image2, clue.image3, clue.image4 };
+        float gridWidth = Screen.width * 0.88f;
+        float gridHeight = Screen.height * 0.75f;
+        float gap = Mathf.Max(10f, Screen.height * 0.018f);
+        float cellWidth = (gridWidth - gap) * 0.5f;
+        float cellHeight = (gridHeight - gap) * 0.5f;
+        float left = (Screen.width - gridWidth) * 0.5f;
+        float top = (Screen.height - gridHeight) * 0.5f;
+
+        for (int i = 0; i < images.Length; i++)
         {
-            status = $"저장 실패 — {error.Message}";
-        }
-        finally
-        {
-            if (content.Photo) Destroy(content.Photo);
+            Texture2D image = images[i];
+            if (!image) continue;
+            float aspect = image.width / (float)Mathf.Max(1, image.height);
+            float width = cellWidth;
+            float height = width / aspect;
+            if (height > cellHeight)
+            {
+                height = cellHeight;
+                width = height * aspect;
+            }
+
+            float cellX = left + (i % 2) * (cellWidth + gap);
+            float cellY = top + (i / 2) * (cellHeight + gap);
+            var target = new Rect(cellX + (cellWidth - width) * 0.5f,
+                cellY + (cellHeight - height) * 0.5f, width, height);
+            var animated = new Rect(
+                Mathf.Lerp(Screen.width * 0.5f, target.x, scale),
+                Mathf.Lerp(Screen.height * 0.5f, target.y, scale),
+                target.width * scale, target.height * scale);
+            DrawFramedImage(image, animated, scale);
         }
     }
-#endif
+
+    static void DrawFramedImage(Texture2D image, Rect rect, float alpha)
+    {
+        float border = Mathf.Max(4f, rect.height * 0.025f);
+        GUI.color = new Color(0.95f, 0.94f, 0.9f, alpha);
+        GUI.DrawTexture(new Rect(rect.x - border, rect.y - border,
+            rect.width + border * 2f, rect.height + border * 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 1f, 1f, alpha);
+        GUI.DrawTexture(rect, image, ScaleMode.StretchToFill);
+    }
+
+    void DrawCloseHint(float alpha)
+    {
+        hintStyle ??= new GUIStyle(GUI.skin.label)
+        {
+            font = font,
+            alignment = TextAnchor.MiddleCenter
+        };
+        hintStyle.fontSize = Mathf.Max(14, Screen.height / 45);
+        GUI.color = new Color(1f, 1f, 1f, 0.75f * alpha);
+        float hintHeight = hintStyle.fontSize * 2f;
+        GUI.Label(new Rect(0f, Screen.height - hintHeight * 1.5f, Screen.width, hintHeight),
+            FirstPersonWalker.UsesDesktopMouse ? "클릭 · Esc · E 로 닫기" : "화면을 탭하면 닫힙니다", hintStyle);
+    }
 }

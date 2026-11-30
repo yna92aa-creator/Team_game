@@ -38,7 +38,9 @@ sealed class DeductionEntryUI
         shortcut.alignment = TextAlignmentOptions.Center;
         shortcut.raycastTarget = false;
 
-        report = MakeFolder("사건 보고서", -236, new Color32(225, 185, 124, 255), onReport, out _);
+        report = onReport != null
+            ? MakeFolder("사건 보고서", -236, new Color32(225, 185, 124, 255), onReport, out _)
+            : null;
         request = MakeFolder("나가기", -20, new Color32(179, 197, 173, 255), onRequest, out _);
 
         if (EventSystem.current == null)
@@ -92,6 +94,6 @@ sealed class DeductionEntryUI
     public bool Contains(Vector2 screenPosition) =>
         root.activeInHierarchy &&
         ((area.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(area, screenPosition)) ||
-         (report.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(report, screenPosition)) ||
+         (report != null && report.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(report, screenPosition)) ||
          RectTransformUtility.RectangleContainsScreenPoint(request, screenPosition));
 }
