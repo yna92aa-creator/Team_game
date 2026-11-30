@@ -765,7 +765,7 @@ public sealed class OpeningSequence : MonoBehaviour
         }
         focusVolume.weight = focusWeight;
         float blur = Mathf.Sqrt(focusWeight);
-        focus.aperture.value = Mathf.Lerp(30, 3.7f, blur);
+        focus.aperture.value = Mathf.Lerp(30, 5.6f, blur);
         focus.focalLength.value = Mathf.Lerp(22, 62, blur);
         focus.focusDistance.value = Mathf.Max(.1f, Vector3.Dot(focusTarget - position, rotation * Vector3.forward));
 

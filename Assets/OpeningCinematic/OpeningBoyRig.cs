@@ -216,7 +216,8 @@ internal sealed class OpeningBoyRig
             // Keep the thumb on the cover and extend the index behind it.
             // Move the palm-side bulge behind the cover before posing the rest of the index.
             Vector3 intoCover = Vector3.ProjectOnPlane(indexContact - index[0].position, pageNormal).normalized;
-            index[0].position += (intoCover * (.020f + .035f * bodyLowering) - pageNormal * .023f) * (metres * paperPinch);
+            // Keep this nudge small: moving the knuckle far out of the hand stretches the palm skin.
+            index[0].position += (intoCover * (.020f + .035f * bodyLowering) - pageNormal * .023f) * (.25f * metres * paperPinch);
             FitFingertip(index, indexTip, indexContact, paperPinch);
             for (int i = 0; i < freeFingers.Length; i++)
             {
