@@ -153,6 +153,7 @@ sealed class DeductionSubmissionUI : IDisposable
     public void ShowDeduction() => SelectPage(sheet);
     public void ShowReport() => SelectPage(reportPage);
     public void ShowRequest() => SelectPage(requestPage);
+    public bool IsDeductionVisible => sheet.gameObject.activeSelf;
     public bool IsRequestVisible => requestPage.gameObject.activeSelf;
 
     public void SetSubmissionUnavailable(string message)

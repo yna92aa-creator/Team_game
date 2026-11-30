@@ -146,7 +146,7 @@ public class FirstPersonDetective : MonoBehaviour
             SetupRadioCaseEffects();
         }
         SetCursorLocked(true);
-        _deductionEntry = new DeductionEntryUI(transform, OpenDeduction, OpenCaseReport, OpenCaseRequest);
+        _deductionEntry = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseRequest);
 
         Debug.Log($"[Detective] 1인칭 시작 — 콜라이더 {colliders}개 추가, 시작 위치 {transform.position:F2}. " +
                   "WASD 이동 / Shift 달리기 / 마우스 둘러보기 / 왼쪽 클릭 서랍 열기 / Esc 커서 표시");
@@ -414,6 +414,15 @@ public class FirstPersonDetective : MonoBehaviour
     public bool IsDeductionOpen => _deduction != null && _deduction.IsOpen;
 
     bool CanOpenDeduction => !AnyOpen && !IsRoomPromptOpen;
+
+    void ToggleDeduction()
+    {
+        if (_deduction != null && _deduction.IsDeductionPageOpen)
+            _deduction.Close();
+        else
+            OpenDeduction();
+    }
+
     void OpenDeduction()
     {
         if (IsDeductionOpen)

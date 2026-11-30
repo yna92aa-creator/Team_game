@@ -33,7 +33,7 @@ sealed class DeductionEntryUI
         shortcut = key.gameObject.AddComponent<TextMeshProUGUI>();
         shortcut.font = DeductionSubmissionUI.ShortcutFont;
         shortcut.color = DeductionSubmissionUI.HudFill;
-        shortcut.fontSize = 11;
+        shortcut.fontSize = 9;
         shortcut.text = "F8";
         shortcut.alignment = TextAlignmentOptions.Center;
         shortcut.raycastTarget = false;
@@ -56,7 +56,7 @@ sealed class DeductionEntryUI
         folder.SetParent(root.transform, false);
         folder.anchorMin = folder.anchorMax = folder.pivot = Vector2.one;
         folder.anchoredPosition = new Vector2(right, -20);
-        const float width = 78f;
+        const float width = 65f;
         folder.sizeDelta = new Vector2(width, icon ? width * icon.height / icon.width : width);
         var image = folder.gameObject.AddComponent<RawImage>();
         image.texture = icon;
@@ -65,7 +65,7 @@ sealed class DeductionEntryUI
         text = caption.gameObject.AddComponent<TextMeshProUGUI>();
         text.font = DeductionSubmissionUI.KoreanFont;
         text.text = title;
-        text.fontSize = 16;
+        text.fontSize = 10f;
         text.fontStyle = FontStyles.Bold;
         text.alignment = TextAlignmentOptions.Center;
         text.color = DeductionSubmissionUI.HudFill;

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// 모습 없는 1인칭 플레이어. 조이스틱으로 걷고, 화면 드래그로 둘러봅니다.
+/// 모습 없는 1인칭 플레이어. 마우스 이동 또는 터치 드래그로 둘러봅니다.
 /// 걸을 때 머리가 살짝 위아래·좌우로 흔들려 걷는 느낌을 줍니다.
 /// 구조: Player(CharacterController + 이 스크립트) > CameraRoot > Main Camera
 /// </summary>
@@ -67,6 +67,10 @@ public class FirstPersonWalker : MonoBehaviour
     void Look()
     {
         Vector2 delta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
+#if ENABLE_INPUT_SYSTEM
+        if (!Application.isMobilePlatform && Mouse.current != null)
+            delta = Mouse.current.delta.ReadValue();
+#endif
         float scale = lookSensitivity * 1080f / Mathf.Max(1f, Screen.height);
         targetYaw += delta.x * scale;
         targetPitch = Mathf.Clamp(targetPitch - delta.y * scale, minPitch, maxPitch);

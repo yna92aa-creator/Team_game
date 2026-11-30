@@ -88,7 +88,7 @@ public class CaseReportHUD : MonoBehaviour
         }
         viewer.SetActive(false);
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
-        folders = new DeductionEntryUI(transform, OpenDeduction, Open, ToggleRequest, icon);
+        folders = new DeductionEntryUI(transform, ToggleDeduction, Open, ToggleRequest, icon);
         activeHud = this;
     }
 
@@ -127,6 +127,17 @@ public class CaseReportHUD : MonoBehaviour
     }
 
     bool CanOpenMenu => !viewer.activeSelf && !MailApp.IsOpen && !PhotoViewer.IsShowing && !DialogueTarget.IsTalking;
+
+    void ToggleDeduction()
+    {
+        if (deduction.IsDeductionPageOpen)
+        {
+            deduction.Close();
+            RefreshMenu();
+        }
+        else
+            OpenDeduction();
+    }
 
     void OpenDeduction()
     {
