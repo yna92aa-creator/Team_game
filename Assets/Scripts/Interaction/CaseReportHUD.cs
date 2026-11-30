@@ -48,7 +48,7 @@ public partial class CaseReportHUD : MonoBehaviour
         var reportArea = NewRect("ReportArea", viewer.transform);
         float verticalMargin = (1f - reportScreenFraction) * 0.5f;
         reportArea.anchorMin = new Vector2(0.04f, verticalMargin);
-        reportArea.anchorMax = new Vector2(0.60f, 1f - verticalMargin);
+        reportArea.anchorMax = new Vector2(0.96f, 1f - verticalMargin);
         reportArea.offsetMin = reportArea.offsetMax = Vector2.zero;
 
         var page = NewRect("Report", reportArea);
@@ -59,30 +59,6 @@ public partial class CaseReportHUD : MonoBehaviour
         fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
         fit.aspectRatio = report.width / (float)report.height;
         BuildReportText(page);
-
-        var discovery = NewRect("DiscoveryRecord", viewer.transform);
-        discovery.anchorMin = new Vector2(0.62f, 0.22f);
-        discovery.anchorMax = new Vector2(0.96f, 0.78f);
-        discovery.offsetMin = discovery.offsetMax = Vector2.zero;
-        discovery.gameObject.AddComponent<Image>().color = new Color32(246, 241, 228, 255);
-
-        var discoveryText = NewRect("DiscoveryText", discovery);
-        discoveryText.anchorMin = Vector2.zero;
-        discoveryText.anchorMax = Vector2.one;
-        discoveryText.offsetMin = new Vector2(32f, 28f);
-        discoveryText.offsetMax = new Vector2(-32f, -28f);
-        var text = discoveryText.gameObject.AddComponent<Text>();
-        text.font = PortablePhone.GameFonts.Korean;
-        text.color = new Color32(40, 35, 30, 255);
-        text.alignment = TextAnchor.MiddleLeft;
-        text.resizeTextForBestFit = true;
-        text.resizeTextMinSize = 16;
-        text.resizeTextMaxSize = 28;
-        text.raycastTarget = false;
-        text.text = "21:25  스튜디오 최초 발견 경위\n\n" +
-            "방송 종료 후에도 서도윤이 나오지 않아 오승재 PD가 마스터키로 스튜디오 문을 열었다. " +
-            "복도에서 기다리던 강유찬이 먼저 들어갔고, 오승재는 뒤따라 들어가 콘솔 옆에 쓰러진 서도윤을 확인했다.\n\n" +
-            "강유찬 진술\n“방송 끝날 때까지 주차장에서 기다렸습니다. 답장이 없어서 올라왔어요.”";
 
         // 보고서의 '추가 제출 자료' 메모를 누르면 통화 녹음 화면
         if (recording != null)

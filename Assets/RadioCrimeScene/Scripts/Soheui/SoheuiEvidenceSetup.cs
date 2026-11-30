@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 /// <summary>
 /// 문소희 자리(책상 4)의 증거물을 Play 시작 때 준비한다. 씬에 따로 놓을 것은 없다.
@@ -18,6 +19,8 @@ public class SoheuiEvidenceSetup : MonoBehaviour
 
     // 문소희 자리. 책상 1 = 오승재(C_), 책상 3 = 양명진(B_), 책상 2 = 테스트폰·공용 PC → 남은 책상 4
     const string DeskName = "책상 4";
+    const string ContactNoticeName = "StaffContactNotice";
+    const string WhiteboardName = "진행표";
     const string KeyboardName = "책상 4 키보드";
     const string CabinetName = "책상 4 서랍장";
     const string ChairName = "사무용 의자 4";
@@ -56,12 +59,57 @@ public class SoheuiEvidenceSetup : MonoBehaviour
         routine = null;   // 여기부터는 멈추지 않고 끝까지 (이름으로 찾으니 다시 돌아도 중복 생성 없음)
         var byName = CollectByName();
         SetupPhone(byName);
+        SetupContactNotice(byName);
         for (int i = 0; i < 30; i++)   // 서랍에 DrawerToggle 이 붙을 때까지 (보통 바로)
         {
             if (byName.TryGetValue(ScriptDrawerName, out var d) && d != null && d.GetComponent<Openable>() != null) break;
             yield return null;
         }
         SetupScript(byName);
+    }
+
+    static void SetupContactNotice(Dictionary<string, Transform> byName)
+    {
+        if (!byName.TryGetValue(WhiteboardName, out var board) ||
+            board.Find(ContactNoticeName) != null || !TryGetBounds(board, out var bounds)) return;
+
+        var notice = new GameObject(ContactNoticeName);
+        notice.transform.SetPositionAndRotation(
+            new Vector3(bounds.center.x + 0.18f, bounds.center.y + 0.12f, bounds.max.z + 0.005f),
+            Quaternion.Euler(0f, 180f, 0f));
+        SceneManager.MoveGameObjectToScene(notice, board.gameObject.scene);
+        notice.transform.SetParent(board, true);
+        Part(notice.transform, "Paper", Vector3.zero, new Vector3(0.29f, 0.19f, 0.003f),
+             MakeMaterial(board, new Color32(255, 249, 219, 255), null));
+
+        var contacts = DocumentViewer.LoadWritersContacts();
+        if (contacts == null) return;
+
+        var print = new GameObject("ContactList", typeof(RectTransform), typeof(Canvas));
+        var printRect = print.GetComponent<RectTransform>();
+        printRect.SetParent(notice.transform, false);
+        printRect.localPosition = new Vector3(0f, 0f, -0.004f);
+        printRect.localScale = Vector3.one * 0.0005f;
+        printRect.sizeDelta = new Vector2(540f, 350f);
+        print.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+
+        for (int i = 0; i < contacts.Length; i++)
+        {
+            var row = new GameObject("Contact", typeof(RectTransform), typeof(Text));
+            var rect = row.GetComponent<RectTransform>();
+            rect.SetParent(printRect, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -62f - i * 74f);
+            rect.sizeDelta = new Vector2(460f, 58f);
+            var text = row.GetComponent<Text>();
+            text.font = GameFonts.Korean;
+            text.fontSize = 33;
+            text.fontStyle = FontStyle.Bold;
+            text.color = new Color32(42, 61, 77, 255);
+            text.alignment = TextAnchor.MiddleLeft;
+            text.raycastTarget = false;
+            text.text = contacts[i];
+        }
     }
 
     static Dictionary<string, Transform> CollectByName()
@@ -182,7 +230,7 @@ public class SoheuiEvidenceSetup : MonoBehaviour
         var toggle = drawer.GetComponent<DrawerToggle>();
         if (toggle != null && toggle.openDirection.sqrMagnitude > 0.01f) depthDir = Flat(toggle.openDirection, Vector3.forward);
 
-        float floor = FindDrawerFloor(drawer, db);
+        float floor = DrawerAutoSetup.FindDrawerFloor(drawer, db);
         var pos = new Vector3(db.center.x, floor + PaperT / 2f + 0.0008f, db.center.z);
 
         var paper = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -195,38 +243,6 @@ public class SoheuiEvidenceSetup : MonoBehaviour
         var mr = paper.GetComponent<MeshRenderer>();
         mr.sharedMaterial = MakeMaterial(drawer, Color.white, PrintedPageTexture());
         return paper;
-    }
-
-    // 서랍 메시에서 가운데 바로 아래의 위를 향한 면(서랍 바닥) 높이. 못 찾으면 서랍 밑면 + 2cm
-    static float FindDrawerFloor(Transform drawer, Bounds db)
-    {
-        float fallback = db.min.y + 0.02f;
-        var mf = drawer.GetComponent<MeshFilter>();
-        if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) return fallback;
-
-        var mesh = mf.sharedMesh;
-        var verts = mesh.vertices;
-        var tris = mesh.triangles;
-        var p = new Vector2(db.center.x, db.center.z);
-        float best = float.NegativeInfinity;
-        for (int k = 0; k + 2 < tris.Length; k += 3)
-        {
-            Vector3 a = drawer.TransformPoint(verts[tris[k]]);
-            Vector3 b = drawer.TransformPoint(verts[tris[k + 1]]);
-            Vector3 c = drawer.TransformPoint(verts[tris[k + 2]]);
-            Vector3 n = Vector3.Cross(b - a, c - a);
-            if (n.sqrMagnitude < 1e-12f || Mathf.Abs(n.normalized.y) < 0.9f) continue;   // 수평면만
-            Vector2 A = new Vector2(a.x, a.z), B = new Vector2(b.x, b.z), C = new Vector2(c.x, c.z);
-            float d = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
-            if (Mathf.Abs(d) < 1e-12f) continue;
-            float l1 = ((B.y - C.y) * (p.x - C.x) + (C.x - B.x) * (p.y - C.y)) / d;
-            float l2 = ((C.y - A.y) * (p.x - C.x) + (A.x - C.x) * (p.y - C.y)) / d;
-            float l3 = 1f - l1 - l2;
-            if (l1 < 0f || l2 < 0f || l3 < 0f) continue;
-            float yy = l1 * a.y + l2 * b.y + l3 * c.y;
-            if (yy < db.center.y && yy > best) best = yy;   // 서랍 높이의 아래쪽 절반에서 가장 높은 면 = 안쪽 바닥
-        }
-        return float.IsNegativeInfinity(best) ? fallback : best;
     }
 
     // ───────────────────────── 도우미 ─────────────────────────

@@ -153,7 +153,7 @@ public sealed class DeductionManager : MonoBehaviour
             UnityWebRequestAsyncOperation operation = null;
             try
             {
-                pending = AICausalEvaluator.Create(endpoint, answer, timeoutSeconds);
+                pending = AICausalEvaluator.Create(endpoint, answer, data, timeoutSeconds);
                 operation = pending.SendWebRequest();
             }
             catch (Exception)

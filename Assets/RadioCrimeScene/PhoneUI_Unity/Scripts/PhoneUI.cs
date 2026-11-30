@@ -30,6 +30,7 @@ public class PhoneUI : MonoBehaviour
         Instance = null;
         IsOpen = false;
         LastCloseFrame = -1;
+        missedCallFrom = null;
     }
 
     const string SpriteFolder = "PhoneUI/";
@@ -61,7 +62,12 @@ public class PhoneUI : MonoBehaviour
 
     Canvas canvas;
     RectTransform phoneRoot, screen, listContent, threadContent, navBar, homeApps;
-    GameObject lockPage, homePage, listPage, threadPage, browserPage, toastBox;
+    GameObject lockPage, homePage, listPage, threadPage, browserPage, callPage, toastBox;
+    GameObject dialPad;
+    Text dialNumber, callHistory, missedCallNotice;
+    const string TestPhoneNumber = "010-2847-5519";
+    const string SoheuiNumber = "010-3952-7184";
+    static string missedCallFrom;
     string builtAppsKey;
 
     // 인터넷 앱 (가상 브라우저)
@@ -141,7 +147,10 @@ public class PhoneUI : MonoBehaviour
         batteryText.text = c.battery;
         lockTime.text = c.clock;
         lockDate.text = c.date;
-        myNumberText.text = "내 번호  " + c.myNumber;
+        myNumberText.text = c.myNumber == TestPhoneNumber ? "" : "내 번호  " + c.myNumber;
+        missedCallNotice.text = c.myNumber == SoheuiNumber && missedCallFrom != null
+            ? $"부재중 전화\n{missedCallFrom}"
+            : "";
         BuildApps(c.apps);
         browserStack.Clear();
 
@@ -376,9 +385,9 @@ public class PhoneUI : MonoBehaviour
 
     void SetPage(GameObject page)
     {
-        foreach (var p in new[] { lockPage, homePage, listPage, threadPage, browserPage }) p.SetActive(p == page);
+        foreach (var p in new[] { lockPage, homePage, listPage, threadPage, browserPage, callPage }) p.SetActive(p == page);
         navBar.gameObject.SetActive(page != lockPage);
-        bool showingMessages = page == listPage || page == threadPage || page == browserPage;   // 밝은 배경 화면
+        bool showingMessages = page == listPage || page == threadPage || page == browserPage || page == callPage;
         messageBackground.gameObject.SetActive(showingMessages);
         Color statusColor = showingMessages ? Dark : Color.white;
         statusLeft.color = batteryText.color = statusColor;
@@ -393,7 +402,7 @@ public class PhoneUI : MonoBehaviour
     {
         if (browserPage.activeSelf) BrowserBack();
         else if (threadPage.activeSelf) BackToMessageList();
-        else if (listPage.activeSelf)
+        else if (listPage.activeSelf || callPage.activeSelf)
         {
             PlayBackSound();
             ShowHome();
@@ -410,6 +419,70 @@ public class PhoneUI : MonoBehaviour
     void PlayBackSound()
     {
         if (backClip != null) uiAudio.PlayOneShot(backClip, 0.45f);
+    }
+
+    void BuildCallPage()
+    {
+        callPage = Page("CallPage");
+        Txt(callPage.transform, "전화", 36, 114, 720, 64, 44, Dark, TextAnchor.MiddleLeft, true);
+        callHistory = Txt(callPage.transform, "", 36, 230, 720, 160, 38, Dark, TextAnchor.UpperLeft, false);
+
+        var pad = NewRect("DialPad", callPage.transform);
+        Place(pad, 0, 0, SW, SH);
+        dialPad = pad.gameObject;
+        Txt(pad, "전화번호", 56, 222, 680, 60, 32, Gray, TextAnchor.MiddleCenter, false);
+        dialNumber = Txt(pad, "", 56, 288, 680, 100, 56, Dark, TextAnchor.MiddleCenter, true);
+
+        const string keys = "123456789 0";
+        for (int i = 0; i < keys.Length; i++)
+        {
+            char digit = keys[i];
+            if (digit == ' ') continue;
+            var key = Img(pad, "Digit", 162 + i % 3 * 164, 420 + i / 3 * 146, 140, 120, rounded, Color.white, true);
+            Txt(key.transform, digit.ToString(), 0, 0, 140, 120, 50, Dark, TextAnchor.MiddleCenter, true);
+            Btn(key, () =>
+            {
+                if (dialNumber.text.Length < 11) dialNumber.text += digit;
+            });
+        }
+        var erase = Img(pad, "Erase", 490, 858, 140, 120, rounded, Color.white, true);
+        Txt(erase.transform, "⌫", 0, 0, 140, 120, 46, Dark, TextAnchor.MiddleCenter, false);
+        Btn(erase, () =>
+        {
+            if (dialNumber.text.Length > 0)
+                dialNumber.text = dialNumber.text.Substring(0, dialNumber.text.Length - 1);
+        });
+        var call = Img(pad, "Dial", 246, 1020, 300, 110, rounded, new Color32(39, 135, 88, 255), true);
+        Txt(call.transform, "전화 걸기", 0, 0, 300, 110, 38, Color.white, TextAnchor.MiddleCenter, true);
+        Btn(call, DialSoheui);
+    }
+
+    void OpenCalls()
+    {
+        bool isTestPhone = content.myNumber == TestPhoneNumber;
+        if (!isTestPhone && content.myNumber != SoheuiNumber)
+        {
+            Toast("통화 기록이 없습니다");
+            return;
+        }
+
+        dialPad.SetActive(isTestPhone);
+        callHistory.gameObject.SetActive(!isTestPhone);
+        callHistory.text = missedCallFrom == null ? "통화 기록이 없습니다" : $"부재중 전화\n{missedCallFrom}";
+        dialNumber.text = "";
+        SetPage(callPage);
+    }
+
+    void DialSoheui()
+    {
+        if (dialNumber.text != SoheuiNumber.Replace("-", ""))
+        {
+            Toast("연결할 수 없는 번호입니다");
+            return;
+        }
+
+        missedCallFrom = content.myNumber;
+        Toast("상대방이 전화를 받지 않습니다");
     }
 
     void ShowList()
@@ -614,6 +687,7 @@ public class PhoneUI : MonoBehaviour
         Img(lockPage.transform, "Lock", 378, 188, 36, 36, Load("icon_lock"), Color.white);
         lockTime = Txt(lockPage.transform, "", 0, 268, SW, 240, 190, Color.white, TextAnchor.MiddleCenter, false);
         lockDate = Txt(lockPage.transform, "", 0, DateY, SW, 70, 40, Color.white, TextAnchor.MiddleCenter, true);
+        missedCallNotice = Txt(lockPage.transform, "", 56, 675, SW - 112, 160, 42, Color.white, TextAnchor.MiddleCenter, true);
         Img(lockPage.transform, "SwipeUp", 364, 1318, 64, 64, Load("icon_swipe_up"), Color.white);
 
         // 홈 화면: 앱 네 개
@@ -654,6 +728,7 @@ public class PhoneUI : MonoBehaviour
         threadScroll.horizontal = false; threadScroll.scrollSensitivity = 30f;
 
         BuildBrowserPage();
+        BuildCallPage();
 
         // 아래 내비게이션 버튼
         navBar = NewRect("NavBar", screen);
@@ -700,7 +775,7 @@ public class PhoneUI : MonoBehaviour
             UnityAction action;
             switch (id)
             {
-                case "phone":    icon = AppIcon("app_phone", x, y, size); action = () => Toast("통화 기록이 없습니다"); break;
+                case "phone":    icon = AppIcon("app_phone", x, y, size); action = OpenCalls; break;
                 case "message":  icon = AppIcon("app_message", x, y, size); action = ShowList; break;
                 case "internet": icon = AppIcon("app_internet", x, y, size); action = OpenBrowser; break;
                 case "gallery":  icon = AppIcon("app_gallery", x, y, size); action = () => Toast("저장된 사진이 없습니다"); break;
