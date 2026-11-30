@@ -11,6 +11,7 @@ using UnityEngine.UI;
 public partial class DocumentViewer : MonoBehaviour
 {
     public const string Receipt = "receipt", Contract = "contract", Approval = "approval", Resignation = "resignation";
+    public const string WriterResignation = "writer_resignation";
     public const string TodayCueSheet = "cuesheet_today", OldCueSheet = "cuesheet_0520";
     public const string StoreReceipt = "receipt_store", BusinessCards = "business_cards";
     public const string SoheuiScript = "script_soheui_1027";   // 문소희 서랍: 10/27 클로징 원본 원고 (JSON)
@@ -97,6 +98,7 @@ public partial class DocumentViewer : MonoBehaviour
             case Contract: BuildContract(); break;
             case Approval: BuildApproval(); break;
             case Resignation: BuildResignation(); break;
+            case WriterResignation: BuildResignation(WriterB, "메인 작가", "2026년   11월   24일"); break;
             case TodayCueSheet: BuildTodayCueSheet(); break;
             case OldCueSheet: BuildOldCueSheet(); break;
             case StoreReceipt: BuildStoreReceipt(); break;
@@ -245,20 +247,43 @@ public partial class DocumentViewer : MonoBehaviour
         Begin(1180, new Color32(252, 251, 246, 255), font, 60);
         ApprovalBox(PdC);
         T("비 오는 밤의 라디오  큐시트", 44, TextAnchor.MiddleLeft, true, gap: 10);
-        T("방송일 :  2026년 11월 24일 (화)      방송 시간 :  20:00 ~ 21:15", 26, gap: 4);
+        T("방송일 :  2026년 11월 24일 (화)", 26, gap: 4);
         T($"작성 :  {WriterB}", 26, gap: 22);
-        Table(new[] { 140f, 320f, 640f }, new[] { "시각", "코너", "내용" }, new[]
+
+        var entries = BroadcastLog.Load()?.entries;
+        if (entries == null || entries.Length == 0)
         {
-            new[] { "20:00", "오프닝", "DJ 오프닝 멘트" },
-            new[] { "20:04", "음악 특집 1부", "비 오는 날 듣기 좋은 노래" },
-            new[] { "20:28", "협찬 고지", "한결건설" },
-            new[] { "20:30", "2부 오프닝", "오늘의 날씨 멘트" },
-            new[] { "20:58", "광고", "" },
-            new[] { "21:00", "음악 특집 3부", "90년대 라디오 명곡" },
+            T("큐시트 내용을 불러올 수 없습니다.", 24);
+            End();
+            return;
+        }
+
+        string start = entries[0].time.Substring(0, 5);
+        string end = entries[entries.Length - 1].time.Substring(0, 5);
+        T($"방송 시간 :  {start} ~ {end}", 26, gap: 12);
+        T("※ 이번 주는 음악 특집으로 청취자 문자 코너를 쉽니다.", 24, color: Gray, gap: 12);
+        Table(new[] { 160f, 230f, 670f }, new[] { "시각", "편성 메모", "내용" }, new[]
+        {
             new[] { "21:10", "DJ 재량 (5분)", "DJ 요청 - 비워 둘 것" },
-            new[] { "21:15", "클로징", "협찬 고지 (한결건설)" },
-        }, 6, 24);
-        T("※ 이번 주는 음악 특집으로 청취자 문자 코너를 쉽니다.", 24, color: Gray, gap: 0);
+        }, 0, 24);
+
+        var rows = new string[entries.Length][];
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i];
+            string section = entry.type switch
+            {
+                "DJ" => "DJ 멘트",
+                "MUSIC" => "음악",
+                "STATION" => "식별음",
+                "AD" => "광고·협찬",
+                "SYSTEM" => "송출",
+                _ => entry.type,
+            };
+            rows[i] = new[] { entry.time, section, entry.text };
+        }
+        scrollable = true;
+        Table(new[] { 150f, 150f, 760f }, new[] { "시각", "구분", "방송 내용" }, rows, -1, 24);
         End();
     }
 
@@ -335,7 +360,10 @@ public partial class DocumentViewer : MonoBehaviour
           "이를 위반한 경우 갑은 본 계약을 즉시 해지하고 이미 지급한 협찬금의 반환을 청구할 수 있다.", 28);
         T("제9조 (비밀 유지)  갑과 을은 본 계약의 내용을 제3자에게 누설하지 아니한다.", 28, gap: 24);
         Rule(1);
-        T("※ 2026.11.24 (화) 20:10  재계약 화상회의 안건", 24, color: Gray, gap: 0);
+        T("※ 2026.11.24 (화) 20:10  재계약 화상회의 안건", 24, color: Gray, gap: 16);
+        T("편성팀 내부 검토", 26, bold: true, gap: 8);
+        T("협찬이 끊기면 내년 편성에서 프로그램을 제외한다. 인터뷰 삭제 승인과 원본 삭제 지시가 확인될 경우, 오승재 PD를 제작에서 배제하고 징계 심사에 회부한다.", 26, gap: 0);
+        scrollable = true;
         End();
     }
 
@@ -374,19 +402,19 @@ public partial class DocumentViewer : MonoBehaviour
     }
 
     // 오승재 서랍 3: 사직서
-    void BuildResignation()
+    void BuildResignation(string person = PdC, string role = "PD", string date = "2026년   8월   3일")
     {
         Begin(940, new Color32(252, 251, 247, 255), font, 72);
         y += 10;
         T("사   직   서", 60, TextAnchor.MiddleCenter, true, gap: 34);
         Rule(2);
         T("소     속 :   라디오제작국", 30);
-        T("직     위 :   PD", 30);
-        T($"성     명 :   {PdC}", 30, gap: 26);
+        T($"직     위 :   {role}", 30);
+        T($"성     명 :   {person}", 30, gap: 26);
         T("사직 사유", 30, bold: true, gap: 8);
         T("일신상의 사유로 인하여 사직하고자 하오니 허락하여 주시기 바랍니다.", 30, gap: 56);
-        T("2026년   8월   3일", 30, TextAnchor.MiddleCenter, gap: 26);
-        T($"성명 :   {PdC}          (인)", 30, TextAnchor.MiddleRight, gap: 34);
+        T(date, 30, TextAnchor.MiddleCenter, gap: 26);
+        T($"성명 :   {person}          (인)", 30, TextAnchor.MiddleRight, gap: 34);
         T("한빛방송 사장 귀하", 32, TextAnchor.MiddleCenter, true, gap: 0);
         End();
     }

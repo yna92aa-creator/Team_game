@@ -61,6 +61,7 @@ public partial class PCMessageUI : MonoBehaviour
     GameObject desktopApps, messageWindow, broadcastWindow;
     Slider broadcastTimeline;
     Text broadcastTime, broadcastEntry;
+    AudioSource closingPreview;
     BroadcastLog broadcastLog;
     int[] broadcastSeconds;
     int broadcastIndex;
@@ -148,6 +149,7 @@ public partial class PCMessageUI : MonoBehaviour
     {
         if (!IsOpen || closing) return;
         closing = true;
+        if (closingPreview != null) closingPreview.Stop();
         if (zoomRoutine != null) StopCoroutine(zoomRoutine);
         zoomRoutine = StartCoroutine(Zoom(false));
     }
@@ -542,19 +544,6 @@ public partial class PCMessageUI : MonoBehaviour
         }, 30, true);
     }
 
-    [System.Serializable]
-    class BroadcastLog
-    {
-        public string fileName;
-        public BroadcastEntry[] entries;
-    }
-
-    [System.Serializable]
-    class BroadcastEntry
-    {
-        public string time, type, text;
-    }
-
     void BuildBroadcastWindow(Transform screen)
     {
         var panelColor = new Color32(21, 28, 37, 255);
@@ -565,8 +554,7 @@ public partial class PCMessageUI : MonoBehaviour
         ClassicButton(panel, "닫기", 1320, 30, 130, 48, () => ShowDesktopApp(null));
         Img(panel, "Divider", 38, 105, 1418, 2, null, new Color32(57, 73, 90, 255));
 
-        var asset = Resources.Load<TextAsset>("20261124_DJ_Script");
-        broadcastLog = asset != null ? JsonUtility.FromJson<BroadcastLog>(asset.text) : null;
+        broadcastLog = BroadcastLog.Load();
         if (broadcastLog?.entries == null || broadcastLog.entries.Length == 0)
         {
             Txt(panel, "방송 기록을 불러올 수 없습니다.", 38, 140, 1418, 60, 28, muted, TextAnchor.MiddleLeft, false);
@@ -606,6 +594,21 @@ public partial class PCMessageUI : MonoBehaviour
         broadcastEntry.supportRichText = false;
         ClassicButton(panel, "이전 기록", 38, 784, 190, 64, () => StepBroadcast(-1), 27);
         ClassicButton(panel, "다음 기록", 244, 784, 190, 64, () => StepBroadcast(1), 27);
+
+        int closingIndex = System.Array.FindIndex(entries, entry => entry.time == "21:14:50" && entry.type == "DJ");
+        if (closingIndex >= 0)
+        {
+            closingPreview = panel.gameObject.AddComponent<AudioSource>();
+            closingPreview.playOnAwake = false;
+            closingPreview.clip = Resources.Load<AudioClip>("20261124_ClosingRecording");
+            var play = ClassicButton(panel, "방송 녹음본 재생", 482, 784, 300, 64, () =>
+            {
+                broadcastTimeline.value = seconds[closingIndex];
+                closingPreview.Play();
+            }, 27);
+            play.GetComponentInParent<Button>().interactable = closingPreview.clip != null;
+            ClassicButton(panel, "정지", 798, 784, 112, 64, () => closingPreview.Stop(), 27);
+        }
         ShowBroadcastTime(start);
     }
 

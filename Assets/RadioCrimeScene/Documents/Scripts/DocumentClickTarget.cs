@@ -81,6 +81,8 @@ public class DocumentClickTarget : MonoBehaviour
                     var target = t.GetComponent<DocumentClickTarget>();
                     if (target == null) target = t.gameObject.AddComponent<DocumentClickTarget>();
                     target.docId = docId;
+                    if (docId == DocumentViewer.TodayCueSheet)
+                        AddWriterResignation(t);
                     found.Add(t.name);
                     matched.Add(objectName);
                 }
@@ -94,6 +96,27 @@ public class DocumentClickTarget : MonoBehaviour
         else
             Debug.LogWarning($"[Documents] 서류 {Map.Length}종류 중 {matched.Count}종류만 찾았습니다: {string.Join(", ", found)}. " +
                              "DocumentClickTarget.cs 의 Map 이름을 씬의 오브젝트 이름과 맞춰 주세요.");
+    }
+
+    static void AddWriterResignation(Transform cueSheet)
+    {
+        const string objectName = "B_Resignation";
+        if (cueSheet.Find(objectName) != null) return;
+
+        var renderer = cueSheet.GetComponentInChildren<Renderer>();
+        if (renderer == null) return;
+
+        if (cueSheet.GetComponentInChildren<Collider>() == null)
+            cueSheet.gameObject.AddComponent<BoxCollider>();
+
+        Bounds bounds = renderer.bounds;
+        var paper = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        paper.name = objectName;
+        paper.layer = cueSheet.gameObject.layer;
+        paper.transform.position = bounds.center + Vector3.right * (bounds.extents.x + bounds.size.x * 0.45f + 0.025f);
+        paper.transform.localScale = new Vector3(bounds.size.x * 0.9f, Mathf.Max(bounds.size.y, 0.003f), bounds.size.z * 0.9f);
+        paper.transform.SetParent(cueSheet, true);
+        paper.AddComponent<DocumentClickTarget>().docId = DocumentViewer.WriterResignation;
     }
 
     void Start()

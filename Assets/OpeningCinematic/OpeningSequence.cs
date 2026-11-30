@@ -43,6 +43,8 @@ public sealed class OpeningSequence : MonoBehaviour
     [SerializeField] Texture2D[] titleCardTiles;
     [SerializeField, Tooltip("Case photos in display order, after the detective briefing.")]
     Texture2D[] caseBriefingImages = new Texture2D[3];
+    [SerializeField, Min(0), Tooltip("Extra space between lines in the radio case briefing at 1600 × 900.")]
+    float radioBriefingLineSpacing = 8f;
     [Tooltip("Optional replacement. Put the origin at the grip and point +Z along the fingers.")]
     public GameObject rightHandPrefab;
     [Tooltip("Optional skinned first-person body with arm and finger bones.")]
@@ -92,13 +94,20 @@ public sealed class OpeningSequence : MonoBehaviour
     internal const float CasePhotoEntryCaptionHeight = 48f;
     internal const float CasePhotoEntryFontSize = 40f;
     internal static readonly Color CasePhotoEntryInk = new Color(.18f, .18f, .18f);
+    const string RadioOpeningDescription =
+        "2026년 11월 24일, 비가 내리던 밤. " +
+        "이날 정규 라디오 방송을 진행한 DJ 강도윤이 방송국에서 숨진 채 발견되었다. " +
+        "현장에 남겨진 증거와 관계자들의 진술을 토대로 사건의 진상을 밝혀내라.";
+
     internal static readonly (string Title, string Description, string Photo, string ScenePath)[] CaseBriefings =
     {
         ("01. 호텔 헬스장",
             "투어 중이던 서커스단 배우가 호텔 헬스장에서 숨진 채 발견됐다.\n마지막으로 그를 본 사람은 누구였을까?",
             "OpeningCaseImages/HotelGym", null),
         ("02. 비 오는 밤의 라디오",
-            "심야 방송이 끝난 뒤 스튜디오에 남은 녹음 파일.\n마지막 10초에 낯선 목소리가 담겨 있다.",
+        "2026년 11월 24일, 비가 내리던 밤. " +
+        "이날 정규 라디오 방송을 진행한 DJ 강도윤이 방송국에서 숨진 채 발견되었다. " +
+        "현장에 남겨진 증거와 관계자들의 진술을 토대로 사건의 진상을 밝혀내라.",
             "OpeningCaseImages/RadioStudio", FirstPersonDetective.RadioScenePath),
         ("03. 복도의 목격자",
             "복도에서 포착된 인물이 서류 봉투를 들고 사라졌다.\n사진에 찍힌 시각부터 확인해 보자.",
@@ -1248,13 +1257,20 @@ public sealed class OpeningSequence : MonoBehaviour
         caseTitle.fontSize = Mathf.Max(1, Mathf.RoundToInt(55 * fit));
         caseDescription.fontSize = Mathf.Max(1, Mathf.RoundToInt(30 * fit));
         DrawCaseText(title, briefing.Title, caseTitle, new Vector2(5, 7) * fit);
-        float lineSpacing = 8 * fit;
-        foreach (string line in briefing.Description.Split('\n'))
+        if (briefing.ScenePath == FirstPersonDetective.RadioScenePath)
         {
-            var content = new GUIContent(line);
-            body.height = caseDescription.CalcHeight(content, body.width);
-            GUI.Label(body, content, caseDescription);
-            body.y += body.height + lineSpacing;
+            if (Event.current.type == EventType.Repaint)
+                DrawRadioBriefingDescription(body, fit);
+        }
+        else
+        {
+            foreach (string line in briefing.Description.Split('\n'))
+            {
+                var content = new GUIContent(line);
+                body.height = caseDescription.CalcHeight(content, body.width);
+                GUI.Label(body, content, caseDescription);
+                body.y += body.height + 8 * fit;
+            }
         }
 
         bool next = caseSceneLoad == null && DrawNextCaseButton(Area(550, 109, 164, 38), fit);
@@ -1277,6 +1293,31 @@ public sealed class OpeningSequence : MonoBehaviour
 
         if (next)
             caseBriefingIndex = (caseBriefingIndex + 1) % CaseBriefings.Length;
+    }
+
+    void DrawRadioBriefingDescription(Rect body, float fit)
+    {
+        var content = new GUIContent();
+        var line = "";
+        float spacing = radioBriefingLineSpacing * fit;
+        foreach (string word in RadioOpeningDescription.Split(' '))
+        {
+            content.text = line.Length == 0 ? word : line + " " + word;
+            if (line.Length > 0 && caseDescription.CalcSize(content).x > body.width)
+            {
+                content.text = line;
+                body.height = caseDescription.CalcHeight(content, body.width);
+                GUI.Label(body, content, caseDescription);
+                body.y += body.height + spacing;
+                line = word;
+            }
+            else
+                line = content.text;
+        }
+
+        content.text = line;
+        body.height = caseDescription.CalcHeight(content, body.width);
+        GUI.Label(body, content, caseDescription);
     }
 
     static void DrawCaseText(Rect rect, string text, GUIStyle style, Vector2 shadowOffset)

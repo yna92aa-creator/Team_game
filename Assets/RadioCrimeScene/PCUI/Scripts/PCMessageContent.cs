@@ -2,6 +2,25 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+[Serializable]
+internal sealed class BroadcastLog
+{
+    public string fileName;
+    public BroadcastEntry[] entries;
+
+    public static BroadcastLog Load()
+    {
+        var asset = Resources.Load<TextAsset>("20261124_DJ_Script");
+        return asset == null ? null : JsonUtility.FromJson<BroadcastLog>(asset.text);
+    }
+}
+
+[Serializable]
+internal sealed class BroadcastEntry
+{
+    public string time, type, text;
+}
+
 // 공용 PC 문자 관리 시스템에 들어 있는 문자들. PCClickTarget 의 Inspector 에서 고칠 수 있다.
 [Serializable]
 public class PCMessage

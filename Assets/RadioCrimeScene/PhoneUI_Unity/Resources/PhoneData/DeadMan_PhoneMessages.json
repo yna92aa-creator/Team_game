@@ -17,6 +17,7 @@
 {"sent":true,"time":"00:31","text":"그날 방송 꼭 들어 주세요.","date":"2026-11-23","sender":""},
 {"sent":false,"time":"07:12","text":"꼭 그날 들을게요.","date":"2026-11-23","sender":""},
 {"sent":true,"time":"20:38","text":"어머님, 가져갈 게 있어서 방송국에 다시 들렀다 가겠습니다.","date":"2026-11-24","sender":""},
+{"sent":true,"time":"20:38","text":"스튜디오에 돌아가면 제가 직접 그 얘기 할게요.","date":"2026-11-24","sender":""},
 {"sent":true,"time":"20:38","text":"조금 늦겠습니다. 죄송합니다.","date":"2026-11-24","sender":""},
 {"sent":false,"time":"20:52","text":"네, 기다릴게요.","date":"2026-11-24","sender":""},
 {"sent":false,"time":"21:16","text":"방송 끝났네요.","date":"2026-11-24","sender":""},
@@ -69,7 +70,7 @@
 {"sent":true,"time":"01:17","text":"네가 본 거 설명할게","date":"2026-11-20","sender":""},
 {"sent":false,"time":"21:12","text":"주차장입니다. 오늘은 얘기 좀 하시죠","date":"2026-11-24","sender":""},
 {"sent":false,"time":"21:20","text":"어디 계세요","date":"2026-11-24","sender":""},
-{"sent":false,"time":"21:41","text":"답장 좀 해 주세요","date":"2026-11-24","sender":""}]},
+{"sent":false,"time":"21:23","text":"답 없으셔서 스튜디오로 올라갈게요","date":"2026-11-24","sender":""}]},
 {"title":"엄마","group":false,"messages":[
 {"sent":false,"time":"12:01","text":"밥은 먹고 다니냐","date":"2026-11-15","sender":""},
 {"sent":true,"time":"12:40","text":"먹었어 엄마","date":"2026-11-15","sender":""},
@@ -87,5 +88,7 @@
 {"sent":false,"time":"17:30","text":"강유찬 씨 건은 정리됐습니다. 사내 게시판 글 관련 징계로 계약 해지 처리했어요.","date":"2026-11-11","sender":""},
 {"sent":true,"time":"17:52","text":"네","date":"2026-11-11","sender":""},
 {"sent":false,"time":"14:00","text":"도윤 씨 재계약 면담 12월 2일 오후 2시입니다.","date":"2026-11-20","sender":""},
-{"sent":true,"time":"14:31","text":"네 감사합니다","date":"2026-11-20","sender":""}]}
+{"sent":true,"time":"14:31","text":"네 감사합니다","date":"2026-11-20","sender":""},
+{"sent":true,"time":"17:34","text":"팀장님, 오늘 방송에서 정선희 님 인터뷰가 왜 잘렸는지 얘기하려고 합니다. 편집 결재서에 누가 승인했는지도요.","date":"2026-11-24","sender":""},
+{"sent":false,"time":"17:41","text":"그 얘기 오 PD한테도 전달했습니다. 원본 삭제 지시까지 확인되면 편성팀에서 제작 배제하고 징계 심사에 올리기로 했어요.","date":"2026-11-24","sender":""}]}
 ]}
