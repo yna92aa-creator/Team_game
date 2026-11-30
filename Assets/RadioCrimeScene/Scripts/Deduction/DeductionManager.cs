@@ -33,14 +33,14 @@ public sealed class DeductionManager : MonoBehaviour
         mockSession = Debug.isDebugBuild && mockMode;
         if (ui == null)
         {
-            bool teamCase = gameObject.scene.path == OpeningSequence.TeamGameScenePath;
+            string scenePath = gameObject.scene.path;
+            bool radioCase = scenePath == FirstPersonDetective.RadioScenePath;
             var asset = caseFile;
-            if (!asset && !teamCase)
+            if (!asset && radioCase)
                 asset = Resources.Load<TextAsset>("Deduction/rainy_night_radio_01");
             try { if (asset != null) data = JsonUtility.FromJson<CaseAnswerData>(asset.text); }
             catch (ArgumentException) { data = null; }
-            ui = new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation,
-                teamCase ? OpeningSequence.TeamGameScenePath : FirstPersonDetective.RadioScenePath);
+            ui = new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation, scenePath);
             var menuClick = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
             if (menuClick)
             {
@@ -57,7 +57,7 @@ public sealed class DeductionManager : MonoBehaviour
         Cursor.visible = true;
         open = true;
         ui.Show();
-        if (data == null && gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+        if (data == null)
             ui.SetSubmissionUnavailable("이 사건의 추리 채점은 아직 제공되지 않습니다.");
     }
 
