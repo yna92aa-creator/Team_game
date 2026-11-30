@@ -39,7 +39,7 @@ sealed class DeductionEntryUI
         shortcut.raycastTarget = false;
 
         report = MakeFolder("사건 보고서", -236, new Color32(225, 185, 124, 255), onReport, out _);
-        request = MakeFolder("의뢰서", -128, new Color32(179, 197, 173, 255), onRequest, out var caption);
+        request = MakeFolder("나가기", -128, new Color32(179, 197, 173, 255), onRequest, out var caption);
         requestLabel = caption;
 
         if (EventSystem.current == null)
@@ -87,7 +87,7 @@ sealed class DeductionEntryUI
         root.SetActive(visible);
         area.gameObject.SetActive(!requestOpen);
         report.gameObject.SetActive(!requestOpen);
-        requestLabel.text = requestOpen ? "사건현장" : "의뢰서";
+        requestLabel.text = requestOpen ? "사건현장" : "나가기";
         request.anchoredPosition = new Vector2(requestOpen ? -20 : -128, -20);
         var key = shortcut.gameObject;
         if (key.activeSelf == touch)

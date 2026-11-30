@@ -6,6 +6,7 @@ sealed class DeductionResultUI
 {
     readonly TMP_Text verdict, culprit, keyword, causal, final, feedback;
     readonly RectTransform keywordBar, causalBar;
+    readonly RectTransform review;
 
     public DeductionResultUI(DeductionSubmissionUI ui, Transform parent)
     {
@@ -16,7 +17,7 @@ sealed class DeductionResultUI
         causal = ui.Label(parent, "", 0.04f, 0.49f, 0.96f, 0.57f, 22);
         causalBar = Bar(parent, 0.46f);
         final = ui.Label(parent, "", 0.04f, 0.32f, 0.96f, 0.45f, 34);
-        var review = DeductionSubmissionUI.FramedBox("Detective feedback", parent, .04f, .169f, .96f, .328f,
+        review = DeductionSubmissionUI.FramedBox("Detective feedback", parent, .04f, .169f, .96f, .328f,
             new Color32(43, 45, 43, 255), DeductionSubmissionUI.Rim);
         var speaker = ui.Label(review, "탐정의 말", .022f, .68f, .98f, .97f, 16);
         speaker.color = DeductionSubmissionUI.Accent;
@@ -40,6 +41,7 @@ sealed class DeductionResultUI
         verdict.color = result.Passed ? new Color32(180, 198, 166, 255) : DeductionSubmissionUI.Accent;
         culprit.text = result.CulpritMatches ? "범인 지목 일치" : "범인 지목 불일치";
         feedback.text = explanation;
+        review.gameObject.SetActive(!string.IsNullOrEmpty(explanation));
         float elapsed = 0;
         while (elapsed < 0.65f)
         {

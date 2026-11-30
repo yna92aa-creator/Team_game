@@ -1363,7 +1363,7 @@ public sealed class OpeningSequence : MonoBehaviour
             }
         }
 
-        bool next = caseSceneLoad == null && DrawNextCaseButton(Area(550, 109, 164, 38), fit);
+        bool next = caseSceneLoad == null && DrawNextCaseButton(Area(1406, 780, 164, 110), fit);
         if (briefing.ScenePath != null && caseSceneLoad == null &&
             DrawCasePhotoEntry(photo, fit))
         {
@@ -1436,12 +1436,12 @@ public sealed class OpeningSequence : MonoBehaviour
 
     bool DrawNextCaseButton(Rect rect, float fit)
     {
-        presentationButton.normal.textColor = Color.black;
-        presentationButton.hover.textColor = Color.black;
-        presentationButton.active.textColor = Color.black;
-        presentationButton.focused.textColor = Color.black;
+        presentationButton.normal.textColor = Color.white;
+        presentationButton.hover.textColor = Color.white;
+        presentationButton.active.textColor = Color.white;
+        presentationButton.focused.textColor = Color.white;
         presentationButton.fontSize = Mathf.Max(1, Mathf.RoundToInt(30 * fit));
-        return DrawMenuButton(rect, new GUIContent("다음 사건"), presentationButton);
+        return DrawMenuButton(rect, new GUIContent("다른 사건 보기"), presentationButton);
     }
 
 

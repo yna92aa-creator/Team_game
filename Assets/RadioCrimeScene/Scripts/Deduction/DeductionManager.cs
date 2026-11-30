@@ -153,7 +153,7 @@ public sealed class DeductionManager : MonoBehaviour
             UnityWebRequestAsyncOperation operation = null;
             try
             {
-                pending = AICausalEvaluator.Create(endpoint, answer, data, timeoutSeconds);
+                pending = AICausalEvaluator.Create(endpoint, answer, timeoutSeconds);
                 operation = pending.SendWebRequest();
             }
             catch (Exception)
@@ -184,14 +184,7 @@ public sealed class DeductionManager : MonoBehaviour
         }
 
         var result = DeductionEvaluator.Evaluate(data, settings, answer, keyword, matches, scores);
-        string feedback = mockSession ? causal.feedback : AICausalEvaluator.SafeFeedback(causal.feedback);
-        if (!result.Passed && !mockSession)
-        {
-            var hint = data.criteria.Where(x => scores[x.id] < 100 && !string.IsNullOrWhiteSpace(x.hint))
-                .OrderBy(x => scores[x.id]).ThenByDescending(x => x.weight).FirstOrDefault()?.hint;
-            if (!string.IsNullOrEmpty(hint) && !feedback.Contains(hint)) feedback += "\n" + hint;
-            else if (!result.CulpritMatches) feedback += "\n지목한 용의자를 그 증거가 뒷받침하는지 다시 확인해 보게.";
-        }
+        string feedback = result.Passed ? "" : "이 사건을 좀 더 조사하고 오게.";
         yield return ui.ShowResult(result, feedback);
     }
 }
