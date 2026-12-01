@@ -42,8 +42,8 @@ public sealed class DeductionManager : MonoBehaviour
             catch (ArgumentException) { data = null; }
             quiz = DeductionQuiz.ForScene(scenePath);
             ui = quiz != null
-                ? new DeductionSubmissionUI(transform, null, Submit, ResumeInvestigation, scenePath, quiz, SubmitQuiz)
-                : new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation, scenePath);
+                ? new DeductionSubmissionUI(transform, null, Submit, ResumeInvestigation, quiz, SubmitQuiz)
+                : new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation);
             var menuClick = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
             if (menuClick)
             {

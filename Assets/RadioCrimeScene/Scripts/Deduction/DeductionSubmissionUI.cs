@@ -55,12 +55,8 @@ sealed partial class DeductionSubmissionUI : IDisposable
     GameObject ownedEventSystem;
 
     public DeductionSubmissionUI(Transform owner, Suspect[] options,
-<<<<<<< HEAD
-        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation)
-=======
-        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation, string scenePath,
+        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation,
         DeductionQuiz quizData = null, Action<string, string[]> onQuizSubmit = null)
->>>>>>> 5bf84c6e289186ff60036d85607ecfa484df6d16
     {
         font = InterfaceFont;
         root = new GameObject("Deduction Canvas", typeof(RectTransform), typeof(Canvas),
@@ -87,7 +83,6 @@ sealed partial class DeductionSubmissionUI : IDisposable
         {
             (status, submit, suspects, selection, resultPage) = BuildQuiz(quizData, onQuizSubmit, onResumeInvestigation);
             reportPage = BuildRadioReport(onResumeInvestigation);
-            requestPage = BuildRequestPage(onResumeInvestigation, scenePath);
             root.SetActive(false);
             return;
         }
