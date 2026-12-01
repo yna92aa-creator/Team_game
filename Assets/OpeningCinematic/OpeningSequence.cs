@@ -779,7 +779,7 @@ public sealed class OpeningSequence : MonoBehaviour
 
     internal void Apply(int stage, float progress, double time)
     {
-        if (!ready || stage >= beats.Length || beats[stage].poses == null || beats[stage].poses.Length == 0)
+        if (!ready || walkDistances == null || stage < 0 || stage >= beats.Length || beats[stage].poses == null || beats[stage].poses.Length == 0)
             return;
         var beat = beats[stage];
         var poses = beat.poses;
@@ -1045,7 +1045,7 @@ public sealed class OpeningSequence : MonoBehaviour
             if (i == 3)
                 Cue(start + DoorSwingStart * beatSeconds[i], time, doorClip, onDoor, openingMusicVolume);
             if (i == 7)
-                Cue(start + .24 * beat.seconds + .3, time, paperClip, onPaper);
+                Cue(start + .24 * beat.seconds + .6, time, paperClip, onPaper);
             start += beatSeconds[i];
         }
     }

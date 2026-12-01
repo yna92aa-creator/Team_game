@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// 문제형 최종 추리 화면 (03 교수 살인사건). 02 사건의 서술형 화면은 DeductionSubmissionUI.cs 그대로 사용한다.
+// 사건별 질문 데이터를 사용하는 문제형 최종 추리 화면.
 sealed partial class DeductionSubmissionUI
 {
     DeductionQuiz quiz;

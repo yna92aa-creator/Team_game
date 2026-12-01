@@ -2,7 +2,7 @@ using System.Linq;
 using System.Text;
 
 /// <summary>
-/// 문제형 최종 추리(03 교수 살인사건 전용).
+/// 사건별 문제형 최종 추리.
 /// 각 문제는 키워드 묶음을 가지며, 모든 묶음에서 하나 이상의 키워드가 답안에 들어 있으면 정답.
 /// 띄어쓰기·따옴표·문장부호는 무시하므로 문장이 조금 달라도 키워드만 있으면 인정된다.
 /// </summary>
@@ -19,8 +19,58 @@ sealed class DeductionQuiz
     public int CulpritIndex;
     public Question[] Questions;
 
-    public static DeductionQuiz ForScene(string scenePath) =>
-        scenePath == OpeningSequence.TeamGameScenePath ? ProfessorCase : null;
+    public static DeductionQuiz ForScene(string scenePath)
+    {
+        if (scenePath == FirstPersonDetective.RadioScenePath) return RadioCase;
+        if (scenePath == OpeningSequence.TeamGameScenePath) return ProfessorCase;
+        return null;
+    }
+
+    static readonly DeductionQuiz RadioCase = new DeductionQuiz
+    {
+        SuspectTitle = "1. 범인 지목",
+        Suspects = new[] { "양명진", "문소희", "강유찬", "오승재" },
+        CulpritIndex = 0,
+        Questions = new[]
+        {
+            new Question
+            {
+                Text = "2. 범인의 동기는 무엇이었나?",
+                Keywords = new[]
+                {
+                    new[] { "한결건설", "협찬사" },
+                    new[] { "삭제", "편집", "잘라", "잘랐", "잘린", "빼자", "뺐" },
+                    new[] { "기안", "건의", "제안", "요청", "드러", "들통", "밝혀", "밝힐", "알려" },
+                },
+            },
+            new Question
+            {
+                Text = "3. 서도윤이 그날 방송국에 다시 들른 이유는 무엇인가?",
+                Keywords = new[]
+                {
+                    new[] { "USB" },
+                    new[] { "원본", "무삭제", "정선희 인터뷰" },
+                },
+            },
+            new Question
+            {
+                Text = "4. 그날 밤 라디오 방송에서 발견한 특이점은 무엇인가? 아는 대로 설명하라.",
+                Keywords = new[]
+                {
+                    new[] { "사전 녹음", "미리 녹음", "녹음 방송", "녹음해 둔", "녹음본", "자동 송출", "예약 송출" },
+                },
+            },
+            new Question
+            {
+                Text = "5. 청취자 문자에서 발견한 특이점은 무엇인가? 아는 대로 설명하라.",
+                Keywords = new[]
+                {
+                    new[] { "테스트폰", "테스트용 폰", "테스트용 휴대폰", "공용 휴대폰", "공용 폰", "공용 전화기", "010-2847-5519" },
+                    new[] { "멘트가 먼저", "방송이 먼저", "멘트 먼저", "방송 먼저", "문자보다 먼저", "문자보다 앞서", "멘트가 앞", "멘트 이후에 문자", "21:14:50이 먼저" },
+                },
+            },
+        },
+    };
 
     static readonly DeductionQuiz ProfessorCase = new DeductionQuiz
     {
