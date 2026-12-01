@@ -14,6 +14,8 @@ Unity Player Settings에서 HTTP를 개발 환경에 허용한다. 릴리스 빌
 
 ## Steam 배포용 퀴즈 채점 서버
 
+배포 컨테이너는 `LOG_GRADING_REASONS=1`을 기본값으로 사용한다. 제작자는 Render 로그에서 `grading_reasons`를 찾을 수 있다. 끄려면 Render 환경 변수에서 `LOG_GRADING_REASONS=0`으로 덮어쓴다. 교수 사건 로그에는 Gemini 판정, 키워드 조건 충족 여부, 최종 판정을 함께 기록한다. Unity에 반환하는 응답은 기존 판정 형식을 유지한다. 라디오 사건에서 Unity가 자체 채점한 문항은 Gemini 로그에 나타나지 않는다.
+
 컨테이너의 빌드 컨텍스트는 `backend` 폴더다. 저장소 루트에서 `docker build -t detective-grading backend`로 빌드할 수 있다. 컨테이너를 호스팅 서비스에 배포하고 서버 환경 변수에 `GEMINI_API_KEY`를 등록한다. 필요하면 `GEMINI_MODEL`을 지정한다.
 
 컨테이너는 기본적으로 8767번 포트를 사용하고, 호스팅 서비스가 `PORT`를 지정하면 해당 포트를 사용한다. 호스팅 서비스의 HTTPS 주소에서 `GET /health`가 200을 반환하는지 확인한다. Unity에서 각 퀴즈 씬의 `DeductionManager.quizEndpoint`를 해당 주소의 `/grade`로 설정한다. 런타임에 생성되는 매니저에도 적용되도록 `DeductionManager.cs`의 `quizEndpoint` 기본값을 같은 주소로 설정한 뒤 Steam용 빌드를 만든다.

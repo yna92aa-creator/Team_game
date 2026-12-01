@@ -285,7 +285,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
         else
             motive.interactable = evidence.interactable = timeline.interactable = !busy;
         foreach (var toggle in suspects.GetComponentsInChildren<Toggle>()) toggle.interactable = !busy;
-        SetStatus(busy ? "탐정이 답안을 읽고 있습니다…" : "");
+        SetStatus(busy ? (quizInputs != null ? "답안을 채점 중입니다. 서버가 시작되는 중이면 시간이 걸릴 수 있습니다." : "탐정이 답안을 읽고 있습니다…") : "");
     }
 
     public IEnumerator ShowResult(DeductionResult score, string feedback)
