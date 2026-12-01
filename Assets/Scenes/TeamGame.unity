@@ -5839,7 +5839,7 @@ MonoBehaviour:
   - {fileID: 1736433949}
   hideModelWhileOpen: 1
   lockNotifications:
-  - "\uCF54\uB808\uC77C\uD1A1|9\uC6D4 29\uC77C|KTX-173 \uBD80\uC0B0\uD589 \uAE30\uCC28\uAC00...|#2F6FB5"
+  - "\uCF54\uB808\uC77C|9\uC6D4 29\uC77C|KTX-173 \uBD80\uC0B0\uD589 \uAE30\uCC28\uAC00...|#2F6FB5"
   - "\uC11C\uC6B8\uD398\uC774|9\uC6D4 29\uC77C|\uC11C\uC6B8\uD0DD\uC2DC 20:45 \uACB0\uC81C\uC644\uB8CC|#2E9E5B"
   lockOnly: 1
 --- !u!1 &430039339
@@ -12241,9 +12241,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DialogueTarget
   speaker: "\uD55C\uB3C4\uD604"
-  line: "\uC5B4\uC81C \uC544\uBC84\uC9C0\uB791 \uC800\uB141\uC744 \uAC19\uC774 \uBA39\uC5C8\uC5B4\uC694.
-    8\uC2DC\uCBE4 \uD5E4\uC5B4\uC84C\uACE0\uC694. \uC800\uB294 \uBC14\uB85C KTX \uD0C0\uB7EC\uAC00\uC11C
-    \uADF8 \uB4A4\uB85C\uB294 \uBAA8\uB974\uACA0\uC5B4\uC694."
+  line: "\uC5B4\uC81C \uC544\uBC84\uC9C0\uB791 \uC800\uB141 \uBA39\uACE0, 8\uC2DC\uCBE4 \uD5E4\uC5B4\uC84C\uC5B4\uC694. \uC800\uB294 \uADF8\uB54C \uBC14\uB85C KTX \uD0C0\uB7EC \uAC14\uACE0\uC694."
   lookHeight: 0.9
   viewDistance: 1.5
   moveTime: 0.45
@@ -34874,9 +34872,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DialogueTarget
   speaker: "\uC724\uC11C\uD558"
-  line: "\uC800\uB141 9\uC2DC \uCBE4\uC5D0\uB294 \uC11C\uC6B8\uC5ED\uC5D0 \uC788\uC5C8\uC5B4\uC694.
-    \uC800\uB294 \uADF8 \uB0A0 \uAD50\uC218\uB2D8 \uBABB \uBD24\uC5B4\uC694. \uC81C
-    \uC5F0\uB77D\uB3C4 \uC548 \uBC1B\uC73C\uC2DC\uB294\uB370\uC694."
+  line: "\uC5B4\uC81C \uC800\uB141 9\uC2DC\uCBE4\uC5D4 KTX \uD0C0\uB7EC \uC11C\uC6B8\uC5ED\uC5D0 \uAC14\uC5B4\uC694. \uAD50\uC218\uB2D8\uC740 \uADF8\uB0A0 \uB9CC\uB09C \uC801 \uC5C6\uC5B4\uC694. \uC5F0\uB77D\uB3C4 \uC548\uBC1B\uC73C\uC2DC\uB354\uB77C\uACE0\uC694."
   lookHeight: 0.9
   viewDistance: 1.5
   moveTime: 0.45
