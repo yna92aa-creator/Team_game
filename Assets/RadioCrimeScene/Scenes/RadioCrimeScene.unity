@@ -691,6 +691,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   writersRoom: {fileID: 1931905303}
   studio: {fileID: 1931905311}
+  writersRoomExitSign: "\uB098\uAC00\uAE30"
+  studioExitSign: "\uB098\uAC00\uAE30"
 --- !u!1 &2118000140
 GameObject:
   m_ObjectHideFlags: 0

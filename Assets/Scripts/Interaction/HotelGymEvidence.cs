@@ -45,6 +45,10 @@ public sealed class HotelGymEvidence : MonoBehaviour
             return;
         }
 
+        // Tune the imported lights only on this scene instance.
+        foreach (var light in cafe.GetComponentsInChildren<Light>(true))
+            light.intensity *= .02f;
+
         // Imported scene cameras can draw over the player's first-person view.
         foreach (var camera in cafe.GetComponentsInChildren<Camera>(true))
         {
@@ -52,9 +56,10 @@ public sealed class HotelGymEvidence : MonoBehaviour
                 camera.enabled = false;
         }
 
-        MeshRenderer floor = null;
+        MeshCollider floor = null;
         Transform entrance = null;
-        MeshCollider ground = null;
+        Transform annex = null;
+        MeshCollider entranceGround = null;
         MeshCollider walkableGround = null;
         foreach (var filter in cafe.GetComponentsInChildren<MeshFilter>())
         {
@@ -65,9 +70,10 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
             switch (filter.name)
             {
-                case "MainFloor": floor = filter.GetComponent<MeshRenderer>(); break;
+                case "MainFloor": floor = collider; break;
                 case "MainDoorFrame": entrance = filter.transform; break;
-                case "Ground_Out": ground = collider; break;
+                case "SubDoorFrame": annex = filter.transform; break;
+                case "Ground_In": entranceGround = collider; break;
                 case "Ground_Walk": walkableGround = collider; break;
                 case "MainDoor_1":
                 case "SubDoor_1":
@@ -83,23 +89,46 @@ public sealed class HotelGymEvidence : MonoBehaviour
                 filter.gameObject.AddComponent<HotelGymClue>().Initialize(this, index);
         }
 
-        walker.SetWalkableSurface(walkableGround);
-        if (!walkableGround)
-            Debug.LogError("The hotel scene is missing the Ground_Walk mesh.", this);
+        walker.SetWalkableSurface(walkableGround ? walkableGround : entranceGround);
+        MeshCollider spawnGround = entranceGround ? entranceGround : walkableGround;
+        if (!floor || !entrance || !spawnGround)
+        {
+            Debug.LogWarning("The hotel entrance spawn is missing its floor, door frame, or ground mesh.", this);
+            return;
+        }
 
-        if (!floor || !entrance) return;
+        Physics.SyncTransforms();
+
         Vector3 outward = Vector3.ProjectOnPlane(entrance.position - floor.bounds.center, Vector3.up);
         if (outward.sqrMagnitude < .01f) return;
-        // The door frame is offset along the facade. Approach it from straight ahead.
+
+        // Follow the facade normal, then move toward the annex for a wider view.
         outward = Mathf.Abs(outward.x) > Mathf.Abs(outward.z)
             ? Vector3.right * Mathf.Sign(outward.x)
             : Vector3.forward * Mathf.Sign(outward.z);
-        Vector3 spawn = entrance.position + outward * 8f;
-        spawn.y = .05f;
-        Physics.SyncTransforms();
-        if (ground && ground.Raycast(new Ray(spawn + Vector3.up * 5f, Vector3.down), out var hit, 10f))
-            spawn.y = hit.point.y + .05f;
-        walker.transform.SetPositionAndRotation(spawn, Quaternion.LookRotation(-outward));
+        Vector3 facadeTarget = entrance.position;
+        Vector3 side = Vector3.zero;
+        if (annex)
+        {
+            facadeTarget = Vector3.Lerp(entrance.position, annex.position, .35f);
+            Vector3 alongFacade = Vector3.ProjectOnPlane(annex.position - entrance.position, Vector3.up);
+            side = Vector3.ProjectOnPlane(alongFacade, outward).normalized;
+        }
+
+        Vector3 viewpoint = entrance.position + outward * 6f + side * 2.5f;
+        Vector3 groundCenter = spawnGround.bounds.center;
+        for (int step = 0; step <= 4; step++)
+        {
+            Vector3 spawn = Vector3.Lerp(viewpoint, groundCenter, step * .25f);
+            var ray = new Ray(new Vector3(spawn.x, spawnGround.bounds.max.y + 2f, spawn.z), Vector3.down);
+            if (!spawnGround.Raycast(ray, out var hit, spawnGround.bounds.size.y + 4f)) continue;
+
+            Vector3 facing = Vector3.ProjectOnPlane(facadeTarget - hit.point, Vector3.up);
+            walker.transform.SetPositionAndRotation(hit.point + Vector3.up * .05f, Quaternion.LookRotation(facing));
+            return;
+        }
+
+        Debug.LogWarning("No ground was found at the hotel entrance viewpoint.", this);
     }
 
     static void AddDoor(Transform panel)
@@ -115,6 +144,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     {
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
         caseMenu = new DeductionEntryUI(transform, ToggleDeduction, null, OpenCaseBriefings);
+        walker.IsOverSceneMenu = caseMenu.Contains;
     }
 
     internal void Open(int index)
