@@ -25,7 +25,6 @@ public sealed class DeductionManager : MonoBehaviour
 
     public bool IsOpen => open;
     public bool IsDeductionPageOpen => open && ui.IsDeductionVisible;
-    public bool IsRequestOpen => open && ui.IsRequestVisible;
 
     public void Open()
     {
@@ -40,7 +39,7 @@ public sealed class DeductionManager : MonoBehaviour
                 asset = Resources.Load<TextAsset>("Deduction/rainy_night_radio_01");
             try { if (asset != null) data = JsonUtility.FromJson<CaseAnswerData>(asset.text); }
             catch (ArgumentException) { data = null; }
-            ui = new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation, scenePath);
+            ui = new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation);
             var menuClick = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
             if (menuClick)
             {
@@ -64,11 +63,6 @@ public sealed class DeductionManager : MonoBehaviour
     public void ShowReport()
     {
         if (open) ui.ShowReport();
-    }
-
-    public void ShowRequest()
-    {
-        if (open) ui.ShowRequest();
     }
 
     public void ShowDeduction()

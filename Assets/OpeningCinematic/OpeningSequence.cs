@@ -120,6 +120,8 @@ public sealed class OpeningSequence : MonoBehaviour
     Texture2D caseNotebookBackground;
     Texture2D[] casePhotos;
     AsyncOperation caseSceneLoad;
+    AsyncOperation caseBriefingUnload;
+    static AsyncOperation caseBriefingLoad;
     float caseSceneActivationTime;
     float dialogueStartedAt = -1;
     GUIStyle presentationButton, dialogueBody, dialogueSpeaker, caseTitle, caseDescription;
@@ -203,6 +205,16 @@ public sealed class OpeningSequence : MonoBehaviour
         }
     }
 
+    internal static void LoadCaseBriefings()
+    {
+        const string openingScenePath = "Assets/Scenes/OpeningCinematic.unity";
+        if ((caseBriefingLoad != null && !caseBriefingLoad.isDone) ||
+            SceneManager.GetSceneByPath(openingScenePath).isLoaded)
+            return;
+
+        caseBriefingLoad = SceneManager.LoadSceneAsync(openingScenePath, LoadSceneMode.Additive);
+    }
+
     void Start()
     {
         if (!outputCamera || beats == null || beats.Length != 8 || beats[0].poses == null ||
@@ -272,6 +284,17 @@ public sealed class OpeningSequence : MonoBehaviour
         director.playOnAwake = false;
         director.time = 0;
         director.Evaluate();
+        if (caseBriefingLoad != null)
+        {
+            caseBriefingLoad = null;
+            SkipOpening();
+            string previousScenePath = previousActiveScene.path;
+            int currentCase = Array.FindIndex(CaseBriefings, briefing => briefing.ScenePath == previousScenePath);
+            if (currentCase >= 0)
+                caseBriefingIndex = currentCase;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.delayCall += () =>
         {
@@ -1024,7 +1047,7 @@ public sealed class OpeningSequence : MonoBehaviour
             if (i == 3)
                 Cue(start + DoorSwingStart * beatSeconds[i], time, doorClip, onDoor, openingMusicVolume);
             if (i == 7)
-                Cue(start + .24 * beat.seconds, time, paperClip, onPaper);
+                Cue(start + .24 * beat.seconds + .3, time, paperClip, onPaper);
             start += beatSeconds[i];
         }
     }
@@ -1367,10 +1390,17 @@ public sealed class OpeningSequence : MonoBehaviour
             }
         }
 
-        bool next = caseSceneLoad == null && DrawNextCaseButton(Area(1406, 780, 164, 110), fit);
-        if (briefing.ScenePath != null && caseSceneLoad == null &&
+        bool canSelectCase = caseSceneLoad == null && caseBriefingUnload == null;
+        bool next = canSelectCase && DrawNextCaseButton(Area(1406, 780, 164, 110), fit);
+        if (briefing.ScenePath != null && canSelectCase &&
             DrawCasePhotoEntry(photo, fit))
         {
+            if (previousActiveScene.isLoaded && briefing.ScenePath == previousActiveScene.path)
+            {
+                caseBriefingUnload = SceneManager.UnloadSceneAsync(gameObject.scene);
+                return;
+            }
+
             int sceneIndex = SceneUtility.GetBuildIndexByScenePath(briefing.ScenePath);
             if (sceneIndex >= 0)
             {

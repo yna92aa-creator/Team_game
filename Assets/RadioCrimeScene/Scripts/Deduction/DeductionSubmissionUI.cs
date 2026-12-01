@@ -5,7 +5,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -30,7 +29,7 @@ sealed class DeductionSubmissionUI : IDisposable
     }
 
     readonly GameObject root;
-    readonly RectTransform sheet, form, resultPage, reportPage, requestPage;
+    readonly RectTransform sheet, form, resultPage, reportPage;
     readonly TMP_FontAsset font;
     readonly TMP_InputField motive, evidence, timeline;
     readonly TMP_Text status, selection, heading;
@@ -54,10 +53,9 @@ sealed class DeductionSubmissionUI : IDisposable
     static readonly Color SubmitRim = new Color32(141, 159, 145, 255);
     string suspectId;
     GameObject ownedEventSystem;
-    Action resetRequestSlide;
 
     public DeductionSubmissionUI(Transform owner, Suspect[] options,
-        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation, string scenePath)
+        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation)
     {
         font = InterfaceFont;
         root = new GameObject("Deduction Canvas", typeof(RectTransform), typeof(Canvas),
@@ -132,7 +130,6 @@ sealed class DeductionSubmissionUI : IDisposable
         result = new DeductionResultUI(this, resultPage);
         MakeButton(resultPage, "다시 추리하기", 0.73f, 0.05f, 0.96f, 0.15f, Show);
         reportPage = BuildRadioReport(onResumeInvestigation);
-        requestPage = BuildRequestPage(onResumeInvestigation, scenePath);
         root.SetActive(false);
     }
 
@@ -159,13 +156,7 @@ sealed class DeductionSubmissionUI : IDisposable
         StudioSceneEvidence.CaptureReportPhoto(reportPhoto);
         SelectPage(reportPage);
     }
-    public void ShowRequest()
-    {
-        resetRequestSlide();
-        SelectPage(requestPage);
-    }
     public bool IsDeductionVisible => sheet.gameObject.activeSelf;
-    public bool IsRequestVisible => requestPage.gameObject.activeSelf;
 
     public void SetSubmissionUnavailable(string message)
     {
@@ -177,7 +168,6 @@ sealed class DeductionSubmissionUI : IDisposable
     {
         sheet.gameObject.SetActive(page == sheet);
         reportPage.gameObject.SetActive(page == reportPage);
-        requestPage.gameObject.SetActive(page == requestPage);
     }
 
     RectTransform BuildRadioReport(Action close)
@@ -263,94 +253,6 @@ sealed class DeductionSubmissionUI : IDisposable
         Section(right, "추가 확인 자료", .201f);
         Print(right, "방송 송출 기록 및 스튜디오 층 출입 기록", .109f, .061f, .909f, .136f, 16, true);
         MakeButton(backdrop, "닫기", .9f, .934f, .98f, .982f, close);
-        return backdrop;
-    }
-
-    RectTransform BuildRequestPage(Action onResumeInvestigation, string scenePath)
-    {
-        var backdrop = Box("Case request", root.transform, 0, 0, 1, 1, new Color(.075f, .074f, .078f));
-        var page = Rect("Notebook", backdrop, 0, 0, 1, 1);
-        var fit = page.gameObject.AddComponent<AspectRatioFitter>();
-        fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-        fit.aspectRatio = 16f / 9f;
-        var notebook = page.gameObject.AddComponent<RawImage>();
-        notebook.texture = Resources.Load<Texture2D>(OpeningSequence.CaseNotebookPath);
-        notebook.raycastTarget = false;
-        if (notebook.texture == null) notebook.enabled = false;
-
-        const float photoBottom = 379f;
-        const float photoTop = 717f;
-        var photo = Rect("Polaroid", page, .0625f, photoBottom / 900f, .4375f, photoTop / 900f);
-        var photograph = photo.gameObject.AddComponent<RawImage>();
-        photograph.raycastTarget = false;
-        const float captionHeight = OpeningSequence.CasePhotoEntryCaptionHeight;
-        const float entryBottom = photoBottom - OpeningSequence.CasePhotoEntryCaptionGap - captionHeight;
-        const int fontSize = (int)(OpeningSequence.CasePhotoEntryFontSize * 720f / 900f);
-        var photoEntry = Box("Photo entry", page, .0625f, entryBottom / 900f, .4375f, photoTop / 900f, Color.clear);
-        var caption = Label(photoEntry, OpeningSequence.CasePhotoEntryLabel, 0, 0, 1,
-            captionHeight / (photoTop - entryBottom), fontSize,
-            TextAlignmentOptions.Center);
-        caption.font = LoadFont(OpeningSequence.CasePhotoEntryFontPath, font);
-        caption.color = Color.white;
-        caption.enableAutoSizing = true;
-        caption.fontSizeMin = 1;
-        caption.fontSizeMax = fontSize;
-        var photoButton = photoEntry.gameObject.AddComponent<Button>();
-        photoButton.targetGraphic = caption;
-        var colors = photoButton.colors;
-        colors.normalColor = OpeningSequence.CasePhotoEntryInk;
-        colors.highlightedColor = Color.black;
-        colors.pressedColor = Color.black;
-        colors.selectedColor = Color.black;
-        photoButton.colors = colors;
-        var title = Label(page, "", .5075f, .66f, .94f, .765f, 40);
-        title.color = new Color(.99f, .89f, .24f);
-        title.fontStyle = FontStyles.Bold;
-        var description = Label(page, "", .509f, .35f, .94f, .64f, 23, TextAlignmentOptions.TopLeft);
-        var briefings = OpeningSequence.CaseBriefings;
-        int currentCase = Array.FindIndex(briefings, item => item.ScenePath == scenePath);
-        int slide = Mathf.Max(0, currentCase);
-        AsyncOperation sceneLoad = null;
-
-        void ShowSlide()
-        {
-            var briefing = briefings[slide];
-            title.text = briefing.Title;
-            description.text = briefing.Description;
-            photoEntry.gameObject.SetActive(briefing.ScenePath != null);
-            photograph.texture = Resources.Load<Texture2D>(briefing.Photo);
-            photograph.color = photograph.texture ? Color.white : new Color(.13f, .13f, .14f);
-            const float photoAspect = 600f / 338f;
-            float imageAspect = photograph.texture ? (float)photograph.texture.width / photograph.texture.height : photoAspect;
-            float width = Mathf.Min(1, photoAspect / imageAspect);
-            float height = Mathf.Min(1, imageAspect / photoAspect);
-            photograph.uvRect = new Rect((1 - width) / 2, (1 - height) / 2, width, height);
-        }
-
-        resetRequestSlide = () =>
-        {
-            slide = Mathf.Max(0, currentCase);
-            ShowSlide();
-        };
-        photoButton.onClick.AddListener(() =>
-        {
-            if (sceneLoad != null) return;
-            if (slide == currentCase)
-                onResumeInvestigation();
-            else
-                sceneLoad = SceneManager.LoadSceneAsync(briefings[slide].ScenePath);
-        });
-        MakeButton(page, "다른 사건 보기", .73f, .035f, .875f, .105f, () =>
-        {
-            if (sceneLoad != null) return;
-            slide = (slide + 1) % briefings.Length;
-            ShowSlide();
-        });
-        MakeButton(page, "나가기", .885f, .035f, .98f, .105f, () =>
-        {
-            if (sceneLoad == null)
-                sceneLoad = SceneManager.LoadSceneAsync("Assets/Scenes/OpeningCinematic.unity");
-        });
         return backdrop;
     }
 

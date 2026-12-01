@@ -114,7 +114,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     void Start()
     {
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
-        caseMenu = new DeductionEntryUI(transform, ToggleDeduction, null, ToggleExit);
+        caseMenu = new DeductionEntryUI(transform, ToggleDeduction, null, OpenCaseBriefings);
     }
 
     internal void Open(int index)
@@ -141,11 +141,11 @@ public sealed class HotelGymEvidence : MonoBehaviour
     {
         if (selected < 0)
         {
-            if (!deduction.IsRequestOpen && Keyboard.current?.f8Key.wasPressedThisFrame == true)
+            if (Keyboard.current?.f8Key.wasPressedThisFrame == true)
                 OpenDeduction();
             SetMenuPaused(deduction.IsOpen);
             caseMenu.SetVisible(true, !FirstPersonWalker.UsesDesktopMouse,
-                deduction.IsOpen, deduction.IsRequestOpen);
+                deduction.IsOpen);
             return;
         }
 
@@ -178,17 +178,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
         SetMenuPaused(true);
     }
 
-    void ToggleExit()
-    {
-        if (deduction.IsRequestOpen)
-            deduction.Close();
-        else
-        {
-            deduction.Open();
-            deduction.ShowRequest();
-        }
-        SetMenuPaused(deduction.IsOpen);
-    }
+    void OpenCaseBriefings() => OpeningSequence.LoadCaseBriefings();
 
     void SetMenuPaused(bool paused)
     {

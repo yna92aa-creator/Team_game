@@ -712,7 +712,7 @@ MonoBehaviour:
   openingWalkPrefab: {fileID: 919132149155446097, guid: cdb4b326419448898dd919c06236f25c, type: 3}
   footstepClip: {fileID: 0}
   doorClip: {fileID: 0}
-  paperClip: {fileID: 0}
+  paperClip: {fileID: 8300000, guid: 8eca409ff9794a88b1bcd5d5ee99ffe4, type: 3}
   onFootstep:
     m_PersistentCalls:
       m_Calls: []
