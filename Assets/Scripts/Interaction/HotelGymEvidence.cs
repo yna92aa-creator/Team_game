@@ -173,6 +173,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     {
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
         caseMenu = new DeductionEntryUI(transform, ToggleDeduction, null, OpenCaseBriefings);
+        TeamGameSoundSettings.BuildForEpisode(this, () => !EvidenceOpen && !deduction.IsOpen);
         walker.IsOverSceneMenu = caseMenu.Contains;
     }
 
@@ -345,6 +346,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void Update()
     {
+        if (TeamGameSoundSettings.IsOpen) return;
         if (PortablePhone.PhoneUI.IsOpen)
         {
             caseMenu.SetVisible(false, false);

@@ -34,7 +34,7 @@ public class TapInteractor : MonoBehaviour
         if (FirstPersonWalker.UsesDesktopMouse || PortablePhone.PhoneUI.IsOpen || PortablePhone.PhoneUI.JustClosed) return;
         // 게시판 등을 확대해서 보고 있을 때는 화면 아무 곳이나 탭하면 원래대로
         if (InspectTarget.Active != null) { InspectTarget.ExitActive(); return; }
-        if (CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;   // 보고서·대화 중에는 뒤쪽 물건 안 눌림
+        if (CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen || DialogueTarget.IsTalking) return;   // 보고서·대화 중에는 뒤쪽 물건 안 눌림
 
         var cam = viewCamera != null ? viewCamera : Camera.main;
         if (cam == null) return;
@@ -48,7 +48,7 @@ public class TapInteractor : MonoBehaviour
 
     internal void InteractAtCenter()
     {
-        if (!isActiveAndEnabled || CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;
+        if (!isActiveAndEnabled || CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen || DialogueTarget.IsTalking) return;
         Physics.SyncTransforms();
         TargetAtCenter()?.Interact();
     }
