@@ -163,7 +163,7 @@ sealed partial class DeductionSubmissionUI
         SetStatus("");
     }
 
-    public IEnumerator ShowQuizResult(bool culpritCorrect, bool[] answersCorrect, bool passed)
+    public IEnumerator ShowQuizResult(bool culpritCorrect, bool[] answersCorrect, bool passed, bool listenerPartialCredit)
     {
         int total = answersCorrect.Length + 1, score = culpritCorrect ? 1 : 0;
         foreach (bool ok in answersCorrect) if (ok) score++;
@@ -171,19 +171,31 @@ sealed partial class DeductionSubmissionUI
         quizVerdict.color = passed ? (Color)new Color32(180, 198, 166, 255) : Accent;
         quizRetry.gameObject.SetActive(!passed);
         quizOtherCase.gameObject.SetActive(passed);
-        quizSummary.text = $"정답 {score} / {total}";
+        quizSummary.text = listenerPartialCredit ? $"점수 {score}.5 / {total}" : $"정답 {score} / {total}";
         float verdictWidth = quizVerdict.GetPreferredValues(quizVerdict.text).x;
         quizSummary.rectTransform.offsetMin = new Vector2(verdictWidth + 24f, 0);
         for (int i = 0; i < quizMarks.Length; i++)
         {
             bool ok = i == 0 ? culpritCorrect : answersCorrect[i - 1];
-            quizMarks[i].text = ok ? "정답" : "오답";
-            quizMarks[i].color = ok ? (Color)new Color32(180, 198, 166, 255) : Accent;
+            bool partial = listenerPartialCredit && i == DeductionQuiz.RadioListenerQuestionIndex + 1;
+            quizMarks[i].text = ok ? "정답" : partial ? "부분 정답" : "오답";
+            quizMarks[i].color = ok ? (Color)new Color32(180, 198, 166, 255) : partial ? Muted : Accent;
         }
-        quizFeedback.text = passed ? "훌륭하군. 사건의 진상을 밝혀냈네." : "이 사건을 좀 더 조사하고 오게.";
+        quizFeedback.text = passed ? "훌륭하군. 사건의 진상을 밝혀냈네."
+            : quiz.UsesRadioGrading ? "이 사건을 좀 더 조사하고 오게."
+            : ProfessorHint(culpritCorrect, answersCorrect);
         form.gameObject.SetActive(false);
         resultPage.gameObject.SetActive(true);
         yield break;
+    }
+
+    static string ProfessorHint(bool culpritCorrect, bool[] answersCorrect)
+    {
+        if (!culpritCorrect) return "용의자들의 진술과 서로의 관계를 다시 살펴보게.";
+        if (!answersCorrect[0]) return "피해자와 용의자 사이에 무슨 일이 있었는지 살펴보게.";
+        if (!answersCorrect[1]) return "현장에서 확인한 물건들의 특징을 다시 살펴보게.";
+        if (!answersCorrect[2]) return "시간을 확인할 수 있는 기록들을 서로 대조해 보게.";
+        return "건물 안의 이동 경로와 남아 있는 기록을 다시 확인해 보게.";
     }
 
     RectTransform Block(RectTransform content, string name, float height, Color fill)

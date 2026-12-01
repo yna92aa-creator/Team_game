@@ -58,6 +58,8 @@ public partial class PhoneUI : MonoBehaviour
     static readonly Color Dark = new Color32(45, 42, 58, 255);
     static readonly Color Gray = new Color32(130, 126, 140, 255);
     static readonly Color Accent = new Color32(120, 108, 200, 255);
+    static readonly Color ChatYellow = new Color32(255, 225, 56, 255);
+    static readonly Color ChatBlue = new Color32(193, 211, 224, 255);
 
     static readonly Color Line = new Color32(228, 226, 234, 255);
     static readonly Color Link = new Color32(40, 38, 52, 255);
@@ -76,10 +78,12 @@ public partial class PhoneUI : MonoBehaviour
     readonly List<BrowserView> browserStack = new List<BrowserView>();
     Image messageBackground;
     readonly List<Image> statusIcons = new List<Image>();
-    Text statusLeft, batteryText, lockTime, lockDate, myNumberText, threadTitle, toastText;
+    Text statusLeft, batteryText, lockTime, lockDate, threadTitle, toastText;
+    Text listHeading, myNumberText;
+    bool Sms => content != null && content.smsStyle;
     RawImage wallpaper;
     bool lightWallpaper;
-    ScrollRect threadScroll;
+    ScrollRect listScroll, threadScroll;
     Font font;
     Sprite rounded, circle, ring;
 
@@ -146,8 +150,8 @@ public partial class PhoneUI : MonoBehaviour
         batteryText.text = c.battery;
         lockTime.text = c.clock;
         lockDate.text = c.date;
+        ApplyMessageStyle(c);
         FillLockNotices(c);
-        myNumberText.text = "내 번호  " + c.myNumber;
         lightWallpaper = useDarkWallpaperText;
         // Older copies of the scene identify the bench phone by its wallpaper.
         benchGallery = showBenchGallery || wallpaperSprite == "wallpaper_cat";
@@ -339,6 +343,9 @@ public partial class PhoneUI : MonoBehaviour
     class NestedScrollRect : ScrollRect
     {
         bool toParent;
+        public bool keepTopBoundary;
+
+        bool CanPassToParent(float dy) => !CanScroll(dy) && !(keepTopBoundary && dy <= 0f);
 
         // dy > 0: 손가락이 위로 (아래쪽 문자를 보려는 것)
         bool CanScroll(float dy)
@@ -352,7 +359,7 @@ public partial class PhoneUI : MonoBehaviour
 
         public override void OnBeginDrag(PointerEventData e)
         {
-            toParent = !CanScroll(e.delta.y) && Parent != null;
+            toParent = CanPassToParent(e.delta.y) && Parent != null;
             if (toParent) ExecuteEvents.ExecuteHierarchy(Parent, e, ExecuteEvents.beginDragHandler);
             else base.OnBeginDrag(e);
         }
@@ -372,7 +379,7 @@ public partial class PhoneUI : MonoBehaviour
 
         public override void OnScroll(PointerEventData e)
         {
-            if (!CanScroll(-e.scrollDelta.y) && Parent != null) ExecuteEvents.ExecuteHierarchy(Parent, e, ExecuteEvents.scrollHandler);
+            if (CanPassToParent(-e.scrollDelta.y) && Parent != null) ExecuteEvents.ExecuteHierarchy(Parent, e, ExecuteEvents.scrollHandler);
             else base.OnScroll(e);
         }
     }
@@ -385,6 +392,8 @@ public partial class PhoneUI : MonoBehaviour
         navBar.gameObject.SetActive(page != lockPage);
         bool showingMessages = page == listPage || page == threadPage || page == browserPage || page == galleryPage || page == galleryPhotoPage || page == callHistoryPage;
         messageBackground.gameObject.SetActive(showingMessages);
+        messageBackground.color = !Sms && page == threadPage ? ChatBlue
+            : !Sms && page == listPage ? Color.white : new Color32(248, 247, 251, 255);
         Color statusColor = showingMessages || lightWallpaper ? new Color32(23, 24, 33, 255) : Color.white;
         statusLeft.color = batteryText.color = statusColor;
         lockTime.color = lockDate.color = statusColor;
@@ -497,43 +506,139 @@ public partial class PhoneUI : MonoBehaviour
 
     void ShowList()
     {
+        bool returning = threadPage.activeSelf;
+        float scroll = returning ? listScroll.verticalNormalizedPosition : 1f;
         Clear(listContent);
+        if (content.conversations.Count == 0)
+            Txt(listContent, "대화가 없습니다", 0, 56, SW, 60, 36, Gray, TextAnchor.MiddleCenter, false);
+
+        if (Sms)
+        {
+            ShowSmsList(scroll);
+            return;
+        }
+        for (int i = 0; i < content.conversations.Count; i++)
+        {
+            int index = i;
+            var conv = content.conversations[i];
+            var row = Img(listContent, "Row", 0, i * 154, SW, 154, null, Color.white, true);
+            Btn(row, () => ShowThread(index));
+
+            if (conv.group && conv.participants.Count == 2)
+            {
+                ChatProfile(row.transform, conv.participants[0], conv.title, 36, 33, 51);
+                ChatProfile(row.transform, conv.participants[1], conv.title, 71, 68, 51);
+            }
+            else
+            {
+                ChatProfile(row.transform, conv.participants.Count == 0 ? null : conv.participants[0], conv.title, 36, 34, 86);
+            }
+            Img(row.transform, "Divider", 140, 152, SW - 176, 2, null, Line);
+
+            Txt(row.transform, ChatTitle(conv), 140, 24, 420, 51, 43, Dark, TextAnchor.MiddleLeft, true);
+            var last = conv.messages.Count > 0 ? conv.messages[conv.messages.Count - 1] : null;
+            if (last != null)
+            {
+                string body = (last.text ?? "").Replace('\n', ' ');
+                if (conv.group && !last.sent && !string.IsNullOrEmpty(last.sender)) body = last.sender + ": " + body;
+                int previewLength = conv.unread > 0 ? 16 : 19;
+                string preview = body.Length > previewLength ? body.Substring(0, previewLength) + "…" : body;
+                var secondary = new Color32(78, 76, 90, 255);
+                Txt(row.transform, preview, 140, 81, conv.unread > 0 ? 532 : 602, 46, 30,
+                    secondary, TextAnchor.MiddleLeft, false);
+                // 날짜가 따로 있으면 목록에는 날짜를 보여 준다 (지난 대화는 휴대폰도 날짜로 표시)
+                string when = string.IsNullOrEmpty(last.date) ? last.time : ShortDate(last.date);
+                Txt(row.transform, when, 566, 26, 178, 45, 30, secondary, TextAnchor.MiddleRight, false);
+            }
+            if (conv.unread > 0)
+            {
+                var badge = Img(row.transform, "UnreadBadge", 694, 81, 50, 50, circle, new Color32(223, 53, 61, 255));
+                Txt(badge.transform, conv.unread.ToString(), 0, 0, 50, 50, 30, Color.white, TextAnchor.MiddleCenter, true);
+            }
+        }
+        listContent.sizeDelta = new Vector2(0, Mathf.Max(150, content.conversations.Count * 154));
+        SetPage(listPage);
+        Canvas.ForceUpdateCanvases();
+        listScroll.StopMovement();
+        listScroll.verticalNormalizedPosition = scroll;
+    }
+
+    void ShowThread(int index)
+    {
+        var conv = content.conversations[index];
+        conv.unread = 0;
+        threadTitle.text = ChatTitle(conv);
+        ((NestedScrollRect)threadScroll).keepTopBoundary = conv.startAtFirstMessage;
+        threadScroll.movementType = conv.startAtFirstMessage ? ScrollRect.MovementType.Clamped : ScrollRect.MovementType.Elastic;
+        SetPage(threadPage);
+        FillBubbles(threadContent, conv, SW, 500f, 45, 29);
+        Canvas.ForceUpdateCanvases();
+        threadScroll.StopMovement();
+        threadScroll.verticalNormalizedPosition = conv.startAtFirstMessage ? 1f : 0f;
+    }
+
+    // ---- 예전 문자(SMS) 모양: smsStyle 이 켜진 휴대폰 전용 (03 교수 살인사건)
+    void ApplyMessageStyle(PhoneContent c)
+    {
+        bool sms = c.smsStyle;
+        listHeading.text = sms ? "메시지" : "채팅";
+        myNumberText.gameObject.SetActive(sms);
+        myNumberText.text = "내 번호  " + c.myNumber;
+        var viewport = (RectTransform)listScroll.viewport;
+        float top = sms ? 164f : 112f;
+        Place(viewport, 0, top, SW, ((RectTransform)viewport.parent).rect.height - top - 12);
+    }
+
+    void ShowSmsList(float scroll)
+    {
         for (int i = 0; i < content.conversations.Count; i++)
         {
             int index = i;
             var conv = content.conversations[i];
             var row = Img(listContent, "Row", 10, i * 174, SW - 20, 160, rounded, Color.white, true);
             Btn(row, () => ShowThread(index));
-
             var avatar = Img(row.transform, "Avatar", 28, 37, 86, 86, circle, new Color32(196, 186, 232, 255));
             var initial = string.IsNullOrEmpty(conv.title) ? "?" : conv.title.Substring(0, 1);
             Txt(avatar.transform, initial, 0, 0, 86, 86, 37, Color.white, TextAnchor.MiddleCenter, true);
-
             Txt(row.transform, conv.title, 140, 24, 420, 51, 43, Dark, TextAnchor.MiddleLeft, true);
             var last = conv.messages.Count > 0 ? conv.messages[conv.messages.Count - 1] : null;
-            if (last != null)
-            {
-                string body = last.text.Replace('\n', ' ');
-                if (conv.group && !last.sent && !string.IsNullOrEmpty(last.sender)) body = last.sender + ": " + body;
-                string preview = body.Length > 24 ? body.Substring(0, 24) + "…" : body;
-                var secondary = new Color32(78, 76, 90, 255);
-                Txt(row.transform, preview, 140, 81, 602, 46, 30, secondary, TextAnchor.MiddleLeft, false);
-                // 날짜가 따로 있으면 목록에는 날짜를 보여 준다 (지난 대화는 휴대폰도 날짜로 표시)
-                string when = string.IsNullOrEmpty(last.date) ? last.time : ShortDate(last.date);
-                Txt(row.transform, when, 566, 26, 178, 45, 30, secondary, TextAnchor.MiddleRight, false);
-            }
+            if (last == null) continue;
+            string body = (last.text ?? "").Replace('\n', ' ');
+            if (conv.group && !last.sent && !string.IsNullOrEmpty(last.sender)) body = last.sender + ": " + body;
+            string preview = body.Length > 24 ? body.Substring(0, 24) + "…" : body;
+            var secondary = new Color32(78, 76, 90, 255);
+            Txt(row.transform, preview, 140, 81, 602, 46, 30, secondary, TextAnchor.MiddleLeft, false);
+            string when = string.IsNullOrEmpty(last.date) ? last.time : ShortDate(last.date);
+            Txt(row.transform, when, 566, 26, 178, 45, 30, secondary, TextAnchor.MiddleRight, false);
         }
+        listContent.sizeDelta = new Vector2(0, Mathf.Max(150, content.conversations.Count * 174));
         SetPage(listPage);
+        Canvas.ForceUpdateCanvases();
+        listScroll.StopMovement();
+        listScroll.verticalNormalizedPosition = scroll;
     }
 
-    void ShowThread(int index)
+    static string ChatTitle(PhoneConversation conv) => conv.group && conv.participants.Count > 0
+        ? $"{conv.title}  {conv.participants.Count + 1}"
+        : conv.title;
+
+    void ChatProfile(Transform parent, PhoneChatParticipant participant, string fallback, float x, float y, float size)
     {
-        var conv = content.conversations[index];
-        threadTitle.text = conv.title;
-        SetPage(threadPage);
-        FillBubbles(threadContent, conv, SW, 500f, 45, 29);
-        Canvas.ForceUpdateCanvases();
-        threadScroll.verticalNormalizedPosition = 0f;   // 최신 문자가 보이게 맨 아래로
+        var avatar = Img(parent, "Profile", x, y, size, size, rounded, new Color32(228, 219, 205, 255));
+        if (!string.IsNullOrEmpty(participant?.profile))
+        {
+            var photo = Load(participant.profile);
+            if (photo != null)
+            {
+                avatar.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                Img(avatar.transform, "Photo", 0, 0, size, size, photo, Color.white);
+                return;
+            }
+        }
+
+        string name = participant?.name ?? fallback;
+        string initial = string.IsNullOrEmpty(name) ? "?" : name.Substring(0, 1);
+        Txt(avatar.transform, initial, 0, 0, size, size, Mathf.RoundToInt(size * .43f), Dark, TextAnchor.MiddleCenter, true);
     }
 
     // 대화 말풍선을 parent 안에 채운다. width: 칸 너비, maxTextW: 말풍선 안 글자 최대 너비
@@ -542,8 +647,11 @@ public partial class PhoneUI : MonoBehaviour
         Clear(parent);
         float k = fontSize / 30f;                 // 휴대폰 화면(30) 기준 비율로 여백도 키운다
         float padX = 26f * k, padY = 18f * k, side = 28f * k;
-        float y = 24f * k;
+        float y = conv.startAtFirstMessage ? 12f : 24f * k;
         string lastDate = null, lastSender = null;
+        const float profileSize = 72f;
+        bool sms = Sms;
+        float incomingX = sms ? side : side + profileSize + 16f;
         for (int i = 0; i < conv.messages.Count; i++)
         {
             var m = conv.messages[i];
@@ -557,32 +665,70 @@ public partial class PhoneUI : MonoBehaviour
                 Img(parent, "DateLine", side, y + 22f * k, width - side * 2, 2, null, Line);
                 string label = LongDate(m.date);
                 float lw = label.Length * timeSize * 1.05f + 48f * k;
-                var pill = Img(parent, "DatePill", (width - lw) / 2, y, lw, 46f * k, rounded, new Color32(236, 234, 242, 255));
+                var pill = Img(parent, "DatePill", (width - lw) / 2, y, lw, 46f * k, rounded, new Color32(218, 230, 238, 255));
                 Txt(pill.transform, label, 0, 0, lw, 46f * k, timeSize, new Color32(100, 97, 112, 255), TextAnchor.MiddleCenter, false);
                 y += 46f * k + 24f * k;
             }
 
-            // 단톡방: 받은 문자 위에 보낸 사람 이름 (같은 사람이 이어서 보내면 한 번만)
-            if (conv.group && !m.sent && !string.IsNullOrEmpty(m.sender) && m.sender != lastSender)
+            if (sms)
             {
-                Txt(parent, m.sender, side + 6f * k, y, 400, timeSize * 1.5f, timeSize + 2, Dark, TextAnchor.UpperLeft, true);
+                // 예전 문자: 단톡방에서만 받은 문자 위에 보낸 사람 이름 (프로필 사진 없음)
+                if (conv.group && !m.sent && !string.IsNullOrEmpty(m.sender) && m.sender != lastSender)
+                {
+                    Txt(parent, m.sender, side + 6f * k, y, 400, timeSize * 1.5f, timeSize + 2, Dark, TextAnchor.UpperLeft, true);
+                    y += timeSize * 1.6f;
+                }
+                lastSender = m.sent ? null : m.sender;
+            }
+            string sender = m.sent ? null : string.IsNullOrEmpty(m.sender) ? conv.title : m.sender;
+            if (!sms && !m.sent && sender != lastSender)
+            {
+                var participant = conv.group ? conv.participants.Find(p => p.name == sender)
+                    : conv.participants.Count > 0 ? conv.participants[0] : null;
+                if (i == 0 && conv.startAtFirstMessage)
+                {
+                    const float crop = 18f;
+                    var profileClip = NewRect("ProfileClip", parent);
+                    Place(profileClip, side, y - crop, profileSize, profileSize - crop);
+                    profileClip.gameObject.AddComponent<RectMask2D>();
+                    ChatProfile(profileClip, participant, sender, 0, -crop, profileSize);
+                }
+                else
+                {
+                    ChatProfile(parent, participant, sender, side, y, profileSize);
+                }
+                Txt(parent, participant?.name ?? sender, incomingX, y, 400, timeSize * 1.5f, timeSize + 2, Dark, TextAnchor.UpperLeft, true);
                 y += timeSize * 1.6f;
             }
-            lastSender = m.sent ? null : m.sender;
+            if (!sms) lastSender = sender;
 
             // 글자 크기를 먼저 재서 말풍선 크기를 정한다
             var bubble = Img(parent, "Bubble", 0, 0, 10, 10, rounded,
-                             m.sent ? Accent : (Color)new Color32(236, 234, 242, 255), true);
+                             sms ? (m.sent ? Accent : (Color)new Color32(236, 234, 242, 255))
+                                 : (m.sent ? ChatYellow : Color.white), true);
             var t = Txt(bubble.transform, m.text, padX, padY, maxTextW, 10, fontSize,
-                        m.sent ? Color.white : Dark, TextAnchor.UpperLeft, false);
+                        sms && m.sent ? Color.white : Dark, TextAnchor.UpperLeft, false);
             var gen = t.cachedTextGeneratorForLayout;
             float w = Mathf.Min(gen.GetPreferredWidth(m.text, t.GetGenerationSettings(Vector2.zero)) / t.pixelsPerUnit + 4f, maxTextW);
             float h = gen.GetPreferredHeight(m.text, t.GetGenerationSettings(new Vector2(w, 0))) / t.pixelsPerUnit;
 
-            float bw = w + padX * 2, bh = h + padY * 2;
-            float bx = m.sent ? width - side - bw : side;
+            var photo = m.hasEvidencePhoto ? content.evidencePhoto : null;
+            float textY = padY;
+            if (photo != null)
+            {
+                float photoHeight = maxTextW * photo.height / photo.width;
+                var photoRect = NewRect("EvidencePhoto", bubble.transform);
+                Place(photoRect, padX, padY, maxTextW, photoHeight);
+                var attachment = photoRect.gameObject.AddComponent<RawImage>();
+                attachment.texture = photo;
+                attachment.raycastTarget = false;
+                textY += photoHeight + padY;
+            }
+
+            float bw = (photo != null ? maxTextW : w) + padX * 2, bh = h + textY + padY;
+            float bx = m.sent ? width - side - bw : incomingX;
             Place(bubble.rectTransform, bx, y, bw, bh);
-            Place(t.rectTransform, padX, padY, w, h);
+            Place(t.rectTransform, padX, textY, w, h);
 
             // 같은 사람이 같은 분에 이어 보낸 문자는 마지막 것에만 시각을 단다 (실제 휴대폰처럼)
             var next = i + 1 < conv.messages.Count ? conv.messages[i + 1] : null;
@@ -593,7 +739,7 @@ public partial class PhoneUI : MonoBehaviour
                 y += bh + 10f * k;
                 continue;
             }
-            Txt(parent, m.time, m.sent ? width - side - 300 : side, y + bh + 4, 300, timeSize * 1.5f, timeSize, new Color32(100, 97, 112, 255),
+            Txt(parent, m.time, m.sent ? width - side - 300 : incomingX, y + bh + 4, 300, timeSize * 1.5f, timeSize, new Color32(100, 97, 112, 255),
                 m.sent ? TextAnchor.UpperRight : TextAnchor.UpperLeft, false);
             y += bh + timeSize * 2.4f;
         }
@@ -611,8 +757,12 @@ public partial class PhoneUI : MonoBehaviour
                                       System.Globalization.DateTimeStyles.None, out d);
 
     // "2026-10-22" → "2026년 10월 22일 목요일"
-    static string LongDate(string s) =>
-        TryDate(s, out var d) ? $"{d.Year}년 {d.Month}월 {d.Day}일 {Weekday(d)}요일" : s;
+    string LongDate(string s)
+    {
+        if (!TryDate(s, out var d)) return s;
+        string weekday = content.useCalendarWeekdays ? Weekdays[(int)d.DayOfWeek] : Weekday(d);
+        return $"{d.Year}년 {d.Month}월 {d.Day}일 {weekday}요일";
+    }
 
     // "2026-10-22" → "10월 22일"
     static string ShortDate(string s) => TryDate(s, out var d) ? $"{d.Month}월 {d.Day}일" : s;
@@ -728,35 +878,23 @@ public partial class PhoneUI : MonoBehaviour
         homeApps = NewRect("Apps", homePage.transform);
         Place(homeApps, 0, 0, SW, SH);
 
-        // 메시지 목록
-        listPage = Page("MessageList");
+        listPage = Page("ChatList");
         var listPanel = NewRect("Panel", listPage.transform);
-        Place(listPanel, 0, 92, SW, SH - 92 - 200);
-        Txt(listPanel.transform, "메시지", 48, 22, 400, 60, 47, Dark, TextAnchor.MiddleLeft, true);
+        Place(listPanel, 0, 92, SW, NavY - 92);
+        listHeading = Txt(listPanel.transform, "채팅", 42, 14, 400, 78, 51, Dark, TextAnchor.MiddleLeft, true);
         myNumberText = Txt(listPanel.transform, "", 48, 92, 600, 36, 27, new Color32(78, 76, 90, 255), TextAnchor.MiddleLeft, false);
-        listContent = NewRect("List", listPanel.transform);
-        const float listTop = 164f;
-        Place(listContent, 0, listTop, SW, SH - 92 - 200 - listTop);
+        myNumberText.gameObject.SetActive(false);
+        listScroll = BuildChatScroll(listPanel, 112, out listContent);
 
-        // 대화 화면
-        threadPage = Page("MessageThread");
+        threadPage = Page("ChatThread");
         var threadPanel = NewRect("Panel", threadPage.transform);
-        Place(threadPanel, 0, 92, SW, SH - 92 - 200);
+        Place(threadPanel, 0, 92, SW, NavY - 92);
         var backText = Txt(threadPanel.transform, "‹", 14, 8, 70, 80, 64, Dark, TextAnchor.MiddleCenter, false);
         backText.raycastTarget = true;
         Btn(backText, BackToMessageList, playTap: false);
         threadTitle = Txt(threadPanel.transform, "", 88, 18, 640, 60, 43, Dark, TextAnchor.MiddleLeft, true);
 
-        var viewport = NewRect("Viewport", threadPanel.transform);
-        Place(viewport, 0, 100, SW, SH - 92 - 200 - 110);
-        viewport.gameObject.AddComponent<RectMask2D>();
-        viewport.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0);   // 스크롤 드래그 받기
-        threadContent = NewRect("Content", viewport);
-        threadContent.anchorMin = new Vector2(0, 1); threadContent.anchorMax = new Vector2(1, 1);
-        threadContent.pivot = new Vector2(0.5f, 1); threadContent.anchoredPosition = Vector2.zero;
-        threadScroll = viewport.gameObject.AddComponent<NestedScrollRect>();   // 끝까지 스크롤하면 화면 전체 스크롤로 넘김
-        threadScroll.viewport = viewport; threadScroll.content = threadContent;
-        threadScroll.horizontal = false; threadScroll.scrollSensitivity = 30f;
+        threadScroll = BuildChatScroll(threadPanel, 100, out threadContent);
 
         BuildBrowserPage();
         BuildGallery();
@@ -781,6 +919,25 @@ public partial class PhoneUI : MonoBehaviour
         Img(phoneRoot, "Frame", 0, 0, PW, PH, Load("phone_frame"), Color.white);
 
         BuildMagnifyUI(cgo.transform);
+    }
+
+    ScrollRect BuildChatScroll(RectTransform panel, float top, out RectTransform rows)
+    {
+        var viewport = NewRect("Viewport", panel);
+        Place(viewport, 0, top, SW, panel.rect.height - top - 12);
+        viewport.gameObject.AddComponent<RectMask2D>();
+        viewport.gameObject.AddComponent<Image>().color = Color.clear;
+        rows = NewRect("Content", viewport);
+        rows.anchorMin = new Vector2(0, 1);
+        rows.anchorMax = new Vector2(1, 1);
+        rows.pivot = new Vector2(.5f, 1);
+        rows.anchoredPosition = Vector2.zero;
+        var scroll = viewport.gameObject.AddComponent<NestedScrollRect>();
+        scroll.viewport = viewport;
+        scroll.content = rows;
+        scroll.horizontal = false;
+        scroll.scrollSensitivity = 30f;
+        return scroll;
     }
 
     // ------------------------------------------------------------ 홈 화면 앱
@@ -811,7 +968,7 @@ public partial class PhoneUI : MonoBehaviour
             switch (id)
             {
                 case "phone":    icon = AppIcon("app_phone", x, y, size); action = ShowCallHistory; break;
-                case "message":  icon = AppIcon("app_message", x, y, size); action = ShowList; break;
+                case "message":  icon = Sms ? AppIcon("app_message", x, y, size) : ChatIcon(x, y, size); action = ShowList; break;
                 case "internet": icon = AppIcon("app_internet", x, y, size); action = OpenBrowser; break;
                 case "gallery":  icon = AppIcon("app_gallery", x, y, size); action = ShowGallery; break;
                 case "settings": icon = SettingsIcon(x, y, size); action = () => Toast("설정을 변경할 수 없습니다"); break;
@@ -825,6 +982,16 @@ public partial class PhoneUI : MonoBehaviour
 
     Image AppIcon(string sprite, float x, float y, float size) =>
         Img(homeApps, sprite, x, y, size, size, Load("ref_" + sprite), Color.white, true);
+
+    Image ChatIcon(float x, float y, float size)
+    {
+        var icon = Img(homeApps, "ChatApp", x, y, size, size, rounded, ChatYellow, true);
+        var bubble = Img(icon.transform, "SpeechBubble", size * .15f, size * .23f, size * .7f, size * .49f,
+            rounded, new Color32(58, 43, 37, 255));
+        Txt(bubble.transform, "톡", 0, 0, size * .7f, size * .49f, Mathf.RoundToInt(size * .32f),
+            ChatYellow, TextAnchor.MiddleCenter, true);
+        return icon;
+    }
 
     // 설정 앱: 그림 파일이 없어 코드로 톱니바퀴를 그린다
     Image SettingsIcon(float x, float y, float size)

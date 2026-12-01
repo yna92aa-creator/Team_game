@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -29,12 +30,19 @@ public sealed class HotelGymEvidence : MonoBehaviour
     Font font;
     int selected = -1;
     RenderTexture renderedCloseUp;
+    bool floorShotOpen;
+    bool showFloorPrompt;
+    bool EvidenceOpen => selected >= 0 || floorShotOpen;
     Renderer interviewMagazine;
+    Renderer lipstick;
+    readonly List<Renderer> floorClueProps = new();
     const float ScreenFill = 0.9f;
     const float AnimationSeconds = 0.22f;
     float openedAt;
     int openedFrame;
     GUIStyle hintStyle;
+    GUIStyle floorPromptStyle;
+    static readonly GUIContent FloorPromptLabel = new("가까이 보기  [클릭]");
     DeductionManager deduction;
     DeductionEntryUI caseMenu;
     bool menuPaused;
@@ -75,7 +83,22 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
             switch (filter.name)
             {
+                case "Phone_Cafe":
+                    ConnectPhone(filter.gameObject, "Cafe", "wallpaper_cafe");
+                    break;
+                case "Phone_Actor":
+                    ConnectPhone(filter.gameObject, "Actor", "wallpaper_actor", CaptureDrugPhoto);
+                    break;
                 case "Magazine_Interview": interviewMagazine = filter.GetComponent<Renderer>(); break;
+                case "Lipstick": lipstick = filter.GetComponent<Renderer>(); break;
+                case "Note":
+                case "Note_Note":
+                case "DrugCase_1":
+                case "DrugCase_2":
+                case "CoffeCup_Clue":
+                case "CoffeCupCap_Clue":
+                    if (filter.TryGetComponent<Renderer>(out var prop)) floorClueProps.Add(prop);
+                    break;
                 case "MainFloor": floor = collider; break;
                 case "MainDoorFrame": entrance = filter.transform; break;
                 case "SubDoorFrame": annex = filter.transform; break;
@@ -155,14 +178,21 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     internal void Open(int index, Renderer subject)
     {
-        if (selected >= 0 || index < 0 || index >= clues.Length) return;
+        if (EvidenceOpen || index < 0 || index >= clues.Length) return;
         if (!clues[index].image)
         {
-            renderedCloseUp = CaptureCloseUp(subject, clues[index].objectName == "Cup_Lip" ? interviewMagazine : null);
+            renderedCloseUp = CaptureCloseUp(subject, clues[index].objectName);
             if (!renderedCloseUp) return;
         }
 
         selected = index;
+        BeginViewing();
+    }
+
+    void BeginViewing()
+    {
+        showFloorPrompt = false;
+        caseMenu.SetVisible(false, false);
         openedAt = Time.unscaledTime;
         openedFrame = Time.frameCount;
         interactor.enabled = false;
@@ -173,6 +203,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     void Close()
     {
         selected = -1;
+        floorShotOpen = false;
         if (renderedCloseUp)
         {
             Destroy(renderedCloseUp);
@@ -183,14 +214,19 @@ public sealed class HotelGymEvidence : MonoBehaviour
         walker.enabled = true;
     }
 
-    static RenderTexture CaptureCloseUp(Renderer subject, Renderer companion)
+    RenderTexture CaptureCloseUp(Renderer subject, string objectName)
     {
         Camera playerCamera = Camera.main;
         if (!subject || !playerCamera) return null;
 
-        Bounds bounds = subject.bounds;
+        Renderer companion = objectName == "Cup_Lip" ? interviewMagazine : null;
+        bool floorShot = objectName == "Lipstick";
+        bool groupShot = floorShot || companion != null;
+        Bounds bounds = floorShot ? FloorClueBounds() : subject.bounds;
         if (companion) bounds.Encapsulate(companion.bounds);
+
         Vector3 direction = (bounds.center - playerCamera.transform.position).normalized;
+        Vector3 cameraUp = playerCamera.transform.up;
         if (direction == Vector3.zero) direction = playerCamera.transform.forward;
         if (companion)
         {
@@ -198,10 +234,19 @@ public sealed class HotelGymEvidence : MonoBehaviour
             Vector3 towardMagazine = Vector3.ProjectOnPlane(companion.bounds.center - subject.bounds.center, Vector3.up).normalized;
             Vector3 acrossTable = Vector3.Cross(Vector3.up, towardMagazine);
             direction = (acrossTable + towardMagazine * .25f + Vector3.down * .95f).normalized;
+            cameraUp = Vector3.up;
         }
-        Quaternion rotation = Quaternion.LookRotation(direction, companion ? Vector3.up : playerCamera.transform.up);
+        else if (floorShot)
+        {
+            // Frame the evidence from above, with the player's viewing side at the bottom.
+            Vector3 acrossFloor = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
+            if (acrossFloor == Vector3.zero) acrossFloor = Vector3.forward;
+            direction = (Vector3.down + acrossFloor * .3f).normalized;
+            cameraUp = acrossFloor;
+        }
+        Quaternion rotation = Quaternion.LookRotation(direction, cameraUp);
         float radius = Mathf.Max(bounds.extents.magnitude, .015f);
-        float distance = companion ? radius * 2f :
+        float distance = groupShot ? radius * 2f :
             Mathf.Min(radius * 2f, Vector3.Distance(bounds.center, playerCamera.transform.position));
         var camera = new GameObject("Hotel clue close-up camera").AddComponent<Camera>();
         camera.enabled = false;
@@ -214,9 +259,9 @@ public sealed class HotelGymEvidence : MonoBehaviour
         camera.nearClipPlane = .005f;
         camera.farClipPlane = distance + radius * 4f;
 
-        var destination = new RenderTexture(companion ? 1024 : 768, 768, 24) { name = subject.name + " close-up" };
+        var destination = new RenderTexture(groupShot ? 1024 : 768, 768, 24) { name = subject.name + " close-up" };
         camera.aspect = (float)destination.width / destination.height;
-        if (companion)
+        if (groupShot)
         {
             Vector3 right = camera.transform.right;
             Vector3 up = camera.transform.up;
@@ -247,16 +292,73 @@ public sealed class HotelGymEvidence : MonoBehaviour
         return null;
     }
 
+    Bounds FloorClueBounds()
+    {
+        Bounds bounds = lipstick.bounds;
+        foreach (var prop in floorClueProps)
+            if (prop && prop.gameObject.activeInHierarchy) bounds.Encapsulate(prop.bounds);
+        return bounds;
+    }
+
+    bool PointsAtFloorClues(Ray ray)
+    {
+        const float reach = 2.5f;
+        Bounds area = FloorClueBounds();
+        area.Expand(new Vector3(.5f, .18f, .5f));
+        return area.IntersectRay(ray, out float distance) && distance <= reach &&
+            (!Physics.Raycast(ray, out var hit, distance, ~0, QueryTriggerInteraction.Ignore) ||
+             area.Contains(hit.point));
+    }
+
+    void OpenFloorShot()
+    {
+        renderedCloseUp = CaptureCloseUp(lipstick, "Lipstick");
+        if (!renderedCloseUp) return;
+        floorShotOpen = true;
+        BeginViewing();
+    }
+
+    void OnEnable() => TapInput.Tapped += OnFloorTap;
+
+    void OnFloorTap(Vector2 screenPosition)
+    {
+        if (FirstPersonWalker.UsesDesktopMouse || EvidenceOpen || menuPaused || !lipstick) return;
+        Camera camera = Camera.main;
+        if (camera && PointsAtFloorClues(camera.ScreenPointToRay(screenPosition))) OpenFloorShot();
+    }
+
 #if ENABLE_INPUT_SYSTEM
+    void UpdateFloorPrompt()
+    {
+        showFloorPrompt = false;
+        if (!FirstPersonWalker.UsesDesktopMouse) return;
+        Camera camera = Camera.main;
+        var mouse = Mouse.current;
+        if (!camera || mouse == null || !lipstick || menuPaused || !Application.isFocused) return;
+
+        Vector2 pointer = mouse.position.ReadValue();
+        bool locked = Cursor.lockState == CursorLockMode.Locked;
+        Ray ray = locked ? camera.ViewportPointToRay(new Vector3(.5f, .5f, 0f)) : camera.ScreenPointToRay(pointer);
+        showFloorPrompt = (locked || !caseMenu.Contains(pointer)) && PointsAtFloorClues(ray);
+        if (showFloorPrompt && mouse.leftButton.wasPressedThisFrame) OpenFloorShot();
+    }
+
     void Update()
     {
-        if (selected < 0)
+        if (PortablePhone.PhoneUI.IsOpen)
+        {
+            caseMenu.SetVisible(false, false);
+            return;
+        }
+
+        if (!EvidenceOpen)
         {
             if (Keyboard.current?.f8Key.wasPressedThisFrame == true)
                 OpenDeduction();
             SetMenuPaused(deduction.IsOpen);
             caseMenu.SetVisible(true, !FirstPersonWalker.UsesDesktopMouse,
                 deduction.IsOpen);
+            UpdateFloorPrompt();
             return;
         }
 
@@ -282,6 +384,21 @@ public sealed class HotelGymEvidence : MonoBehaviour
         OpenDeduction();
     }
 
+    RenderTexture CaptureDrugPhoto()
+    {
+        var drug = floorClueProps.Find(prop => prop != null && prop.name == "DrugCase_1");
+        return drug != null ? CaptureCloseUp(drug, drug.name) : null;
+    }
+
+    static void ConnectPhone(GameObject phone, string dataName, string wallpaper, Func<RenderTexture> capturePhoto = null)
+    {
+        if (!phone.TryGetComponent<PortablePhone.PortablePhoneTarget>(out var target))
+        {
+            target = phone.AddComponent<PortablePhone.PortablePhoneTarget>();
+            target.Configure("PortablePhoneData/" + dataName, wallpaper, capturePhoto);
+        }
+    }
+
     void OpenDeduction()
     {
         deduction.Open();
@@ -295,6 +412,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     {
         if (menuPaused == paused) return;
         menuPaused = paused;
+        if (paused) showFloorPrompt = false;
         interactor.enabled = !paused;
         walker.enabled = !paused;
         touchControls.SetActive(!paused && !FirstPersonWalker.UsesDesktopMouse);
@@ -302,7 +420,9 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void OnDisable()
     {
-        if (selected >= 0) Close();
+        TapInput.Tapped -= OnFloorTap;
+        showFloorPrompt = false;
+        if (EvidenceOpen) Close();
         caseMenu?.SetVisible(false, false);
         deduction?.Close();
         SetMenuPaused(false);
@@ -310,12 +430,13 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void OnGUI()
     {
-        if (selected < 0) return;
+        if (!EvidenceOpen && !showFloorPrompt) return;
         var previousFont = GUI.skin.font;
         if (font) GUI.skin.font = font;
         try
         {
-            DrawEvidence();
+            if (EvidenceOpen) DrawEvidence();
+            else DrawFloorPrompt();
         }
         finally
         {
@@ -325,7 +446,6 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void DrawEvidence()
     {
-        Clue clue = clues[selected];
         float progress = Mathf.Clamp01((Time.unscaledTime - openedAt) / AnimationSeconds);
         float eased = 1f - Mathf.Pow(1f - progress, 3f);
 
@@ -335,13 +455,21 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
         if (renderedCloseUp)
             DrawSingleImage(renderedCloseUp, eased);
-        else if (clue.image2)
-            DrawImageGrid(clue, eased);
+        else if (clues[selected].image2)
+            DrawImageGrid(clues[selected], eased);
         else
-            DrawSingleImage(clue.image, eased);
+            DrawSingleImage(clues[selected].image, eased);
 
         DrawCloseHint(eased);
         GUI.color = Color.white;
+    }
+
+    void DrawFloorPrompt()
+    {
+        floorPromptStyle ??= new GUIStyle(GUI.skin.box) { font = font, alignment = TextAnchor.MiddleCenter };
+        floorPromptStyle.fontSize = Mathf.Max(16, Screen.height / 48);
+        Vector2 size = floorPromptStyle.CalcSize(FloorPromptLabel) + new Vector2(16f, 8f);
+        GUI.Box(new Rect((Screen.width - size.x) * .5f, Screen.height * .5f + 42f, size.x, size.y), FloorPromptLabel, floorPromptStyle);
     }
 
     static void DrawSingleImage(Texture image, float scale)

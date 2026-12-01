@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -12,7 +13,8 @@ public sealed class DeductionManager : MonoBehaviour
     [SerializeField] bool mockMode;
     [SerializeField] int mockScore;
     [SerializeField] MockCriterionScore[] mockOverrides;
-    [SerializeField] string endpoint = "http://127.0.0.1:8765/grade";
+    [SerializeField] string endpoint = "http://127.0.0.1:8766/grade";
+    [SerializeField] string quizEndpoint = "http://127.0.0.1:8767/grade";
     [SerializeField, Min(1)] int timeoutSeconds = 45;
 
     CaseAnswerData data;
@@ -144,32 +146,46 @@ public sealed class DeductionManager : MonoBehaviour
             ui.SetStatus("범인을 한 명 지목해 주세요.");
             return;
         }
-        bool culpritCorrect = suspect == quiz.CulpritIndex;
-        if (quiz.UsesRadioGrading)
-        {
-            busy = true;
-            ui.SetBusy(true);
-            StartCoroutine(GradeRadioQuiz(culpritCorrect, answers));
-            return;
-        }
-        if (answers.Any(string.IsNullOrWhiteSpace))
+        if (!quiz.UsesRadioGrading && answers.Any(string.IsNullOrWhiteSpace))
         {
             ui.SetStatus("모든 문제의 답을 작성해 주세요.");
             return;
         }
-        var correct = new bool[answers.Length];
-        for (int i = 0; i < answers.Length; i++) correct[i] = quiz.IsCorrect(i, answers[i]);
-        StopAllCoroutines();
-        StartCoroutine(ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct)));
+        busy = true;
+        ui.SetBusy(true);
+        StartCoroutine(GradeQuiz(suspect, answers));
     }
 
-    IEnumerator GradeRadioQuiz(bool culpritCorrect, string[] answers)
+    IEnumerator GradeQuiz(int suspect, string[] answers)
     {
+        bool radio = quiz.UsesRadioGrading;
+        bool culpritCorrect = suspect == quiz.CulpritIndex;
+        var correct = new bool[answers.Length];
+        bool listenerPartialCredit = false;
+        Dictionary<int, string> unresolved;
+        if (radio)
+        {
+            unresolved = quiz.ResolveRadioAnswers(answers, out correct, out listenerPartialCredit);
+        }
+        else
+        {
+            unresolved = new Dictionary<int, string> { [1] = quiz.Suspects[suspect] };
+            for (int i = 0; i < answers.Length; i++)
+                unresolved.Add(i + 2, answers[i]);
+        }
+        if (unresolved.Count == 0)
+        {
+            busy = false;
+            ui.SetBusy(false);
+            yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), listenerPartialCredit);
+            yield break;
+        }
+
         UnityWebRequestAsyncOperation operation = null;
         string error = "채점에 실패했습니다. 다시 제출하세요.";
         try
         {
-            pending = AICausalEvaluator.CreateRadioQuiz(endpoint, answers, timeoutSeconds);
+            pending = AICausalEvaluator.CreateQuiz(quizEndpoint, radio ? "rainy_night_radio_01" : "professor_murder_03", unresolved, timeoutSeconds);
             operation = pending.SendWebRequest();
         }
         catch (Exception)
@@ -177,30 +193,37 @@ public sealed class DeductionManager : MonoBehaviour
             error = "채점 서버 주소와 Unity의 HTTP 연결 설정을 확인한 뒤 다시 제출하세요.";
         }
 
-        bool[] correct = null;
+        Dictionary<int, bool> verdicts = null;
+        bool geminiPartialCredit = false;
         if (operation != null)
         {
             yield return operation;
             if (pending.result == UnityWebRequest.Result.Success)
             {
-                try { correct = AICausalEvaluator.ParseRadioQuiz(pending.downloadHandler.text); }
+                try { verdicts = AICausalEvaluator.ParseQuiz(pending.downloadHandler.text, unresolved, radio, out geminiPartialCredit); }
                 catch (Newtonsoft.Json.JsonException) { }
             }
+            else if (pending.responseCode == 0 && pending.error == "Request timeout")
+                error = "채점 시간이 초과됐습니다. 다시 제출하세요.";
             else error = AICausalEvaluator.ErrorMessage(pending);
         }
         pending?.Dispose();
         pending = null;
         busy = false;
         ui.SetBusy(false);
-        if (correct == null)
+        if (verdicts == null)
         {
             ui.SetStatus(error);
             yield break;
         }
 
-        for (int i = 0; i < answers.Length; i++)
-            if (string.IsNullOrWhiteSpace(answers[i])) correct[i] = false;
-        yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct));
+        listenerPartialCredit |= geminiPartialCredit;
+        foreach (var verdict in verdicts)
+        {
+            if (verdict.Key == 1) culpritCorrect = verdict.Value;
+            else correct[verdict.Key - 2] = verdict.Value;
+        }
+        yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), listenerPartialCredit);
     }
 
     IEnumerator Grade(PlayerAnswer answer)

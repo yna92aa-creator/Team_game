@@ -18,6 +18,15 @@ namespace PortablePhone
         [SerializeField] bool lockOnly;
 
         PhoneContent content;
+        System.Func<RenderTexture> captureEvidencePhoto;
+
+        internal void Configure(string resource, string wallpaper, System.Func<RenderTexture> capturePhoto = null)
+        {
+            contentResource = resource;
+            wallpaperSprite = wallpaper;
+            captureEvidencePhoto = capturePhoto;
+            content = null;
+        }
 
         public void Interact() => Inspect();
 
@@ -39,6 +48,8 @@ namespace PortablePhone
             if (content == null) return;
             content.lockNotifications = lockNotifications;
             content.lockOnly = lockOnly;
+            var evidencePhoto = captureEvidencePhoto?.Invoke();
+            content.evidencePhoto = evidencePhoto;
 
             var renderers = GetComponentsInChildren<Renderer>();
             Vector3 origin = renderers.Length > 0 ? renderers[0].bounds.center : transform.position;
@@ -55,6 +66,8 @@ namespace PortablePhone
 
             PhoneUI.Get().Open(content, disableWhileOpen, origin, wallpaperSprite, lightWallpaper, () =>
             {
+                content.evidencePhoto = null;
+                if (evidencePhoto != null) Destroy(evidencePhoto);
                 foreach (var renderer in hidden)
                     if (renderer != null) renderer.enabled = true;
             }, benchGallery);

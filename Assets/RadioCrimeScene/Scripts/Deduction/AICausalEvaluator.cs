@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
@@ -10,14 +11,14 @@ public static class AICausalEvaluator
     public static UnityWebRequest Create(string endpoint, PlayerAnswer answer, int timeout) =>
         CreateJsonRequest(endpoint, JObject.FromObject(answer), timeout);
 
-    public static UnityWebRequest CreateRadioQuiz(string endpoint, string[] answers, int timeout)
+    public static UnityWebRequest CreateQuiz(string endpoint, string caseId, IReadOnlyDictionary<int, string> answers, int timeout)
     {
         var items = new JArray();
-        for (int i = 0; i < answers.Length; i++)
-            items.Add(new JObject { ["id"] = i + 2, ["answer"] = answers[i] ?? "" });
+        foreach (var answer in answers)
+            items.Add(new JObject { ["id"] = answer.Key, ["answer"] = answer.Value });
         return CreateJsonRequest(endpoint, new JObject
         {
-            ["caseId"] = "rainy_night_radio_01",
+            ["caseId"] = caseId,
             ["mode"] = "quiz",
             ["answers"] = items,
         }, timeout);
@@ -33,23 +34,30 @@ public static class AICausalEvaluator
         return request;
     }
 
-    public static bool[] ParseRadioQuiz(string json)
+    public static Dictionary<int, bool> ParseQuiz(string json, IReadOnlyDictionary<int, string> requested,
+        bool allowRadioPartialCredit, out bool radioPartialCredit)
     {
         var root = JObject.Parse(json, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-        if (root.Count != 1 || root["verdicts"] is not JArray verdicts || verdicts.Count != 4)
+        radioPartialCredit = false;
+        if (root.Count != 1 || root["verdicts"] is not JArray verdicts || verdicts.Count != requested.Count)
             return null;
 
-        var correct = new bool[4];
-        var seen = new bool[4];
+        var correct = new Dictionary<int, bool>();
         foreach (var verdict in verdicts)
         {
-            if (verdict is not JObject item || item.Count != 2
+            if (verdict is not JObject item
                 || item["id"]?.Type != JTokenType.Integer
-                || !int.TryParse(item["id"].ToString(), out int id) || id < 2 || id > 5
-                || seen[id - 2] || item["correct"]?.Type != JTokenType.Boolean)
+                || !int.TryParse(item["id"].ToString(), out int id) || !requested.ContainsKey(id)
+                || correct.ContainsKey(id) || item["correct"]?.Type != JTokenType.Boolean)
                 return null;
-            seen[id - 2] = true;
-            correct[id - 2] = (bool)item["correct"];
+            bool isCorrect = (bool)item["correct"];
+            var partial = item["partial"];
+            if (item.Count != (partial == null ? 2 : 3)
+                || (partial != null && (!allowRadioPartialCredit || id != DeductionQuiz.RadioListenerQuestionIndex + 2
+                    || isCorrect || partial.Type != JTokenType.Boolean || !(bool)partial)))
+                return null;
+            radioPartialCredit |= partial != null;
+            correct.Add(id, isCorrect);
         }
         return correct;
     }
