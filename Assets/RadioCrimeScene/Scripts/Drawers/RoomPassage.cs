@@ -4,6 +4,8 @@ public class RoomPassage : MonoBehaviour
 {
     [SerializeField] Transform writersRoom;
     [SerializeField] Transform studio;
+    [SerializeField] string writersRoomExitSign = "나가기";
+    [SerializeField] string studioExitSign = "나가기";
 
     public Renderer WritersFloor { get; private set; }
     public Renderer StudioFloor { get; private set; }
@@ -23,9 +25,8 @@ public class RoomPassage : MonoBehaviour
         if (WritersFloor == null || StudioFloor == null || _writersDoor == null || _studioDoor == null)
             Debug.LogWarning("[RoomPassage] 두 방의 바닥과 출입문을 확인하세요.", this);
 
-        if (WritersFloor != null)
-            ReplaceDoorSign(FindInRoom(writersRoom, "문패 글자"), WritersFloor, "라디오\n스튜디오");
         if (StudioFloor != null) ConfigureStudioEntrance(player);
+        ConfigureDoorSigns();
     }
 
     public bool TryGetDestination(Vector3 position, out Renderer floor, out Transform door, out string direction)
@@ -78,11 +79,7 @@ public class RoomPassage : MonoBehaviour
         StudioWalkableBounds = combined;
 
         var sign = FindInRoom(studio, "문패 글자");
-        if (sign != null)
-        {
-            sign.SetParent(door, true);
-            ReplaceDoorSign(sign, StudioFloor, "C 스튜디오");
-        }
+        if (sign != null) sign.SetParent(door, true);
         var backdrop = FindInRoom(studio, "문 뒤 그림자")?.GetComponent<Renderer>();
         if (backdrop != null) backdrop.enabled = false;
 
@@ -109,14 +106,31 @@ public class RoomPassage : MonoBehaviour
         threshold.size = new Vector3(frame.bounds.size.x, 0.1f, Mathf.Abs(edge - farEdge));
     }
 
-    static void ReplaceDoorSign(Transform sign, Renderer floor, string label)
+    void ConfigureDoorSigns()
     {
-        if (sign == null || !sign.TryGetComponent<MeshFilter>(out var filter) ||
-            filter.sharedMesh == null || !sign.TryGetComponent<MeshRenderer>(out var oldText)) return;
-
         Font nameplateFont = Resources.Load<Font>("Fonts/April16Promise");
         if (nameplateFont == null) nameplateFont = GameFonts.Korean;
         if (nameplateFont == null) return;
+
+        var signs = new[]
+        {
+            CreateDoorSign(FindInRoom(writersRoom, "문패 글자"), WritersFloor, nameplateFont, writersRoomExitSign),
+            CreateDoorSign(FindInRoom(studio, "Door_Nameplate"), StudioFloor, nameplateFont, studioExitSign, keepPlate: true),
+            CreateDoorSign(FindInRoom(studio, "문패 글자"), StudioFloor, nameplateFont, "대기실")
+        };
+
+        float sharedScale = float.PositiveInfinity;
+        foreach (var (text, fitScale) in signs)
+            if (text != null) sharedScale = Mathf.Min(sharedScale, fitScale);
+        foreach (var (text, _) in signs)
+            if (text != null) text.localScale *= sharedScale;
+    }
+
+    static (Transform text, float fitScale) CreateDoorSign(
+        Transform sign, Renderer floor, Font font, string label, bool keepPlate = false)
+    {
+        if (floor == null || sign == null || !sign.TryGetComponent<MeshFilter>(out var filter) ||
+            filter.sharedMesh == null || !sign.TryGetComponent<MeshRenderer>(out var oldText)) return default;
 
         Bounds bounds = filter.sharedMesh.bounds;
         Vector3 center = sign.TransformPoint(bounds.center);
@@ -132,7 +146,7 @@ public class RoomPassage : MonoBehaviour
 
         var text = new GameObject("Korean Door Sign").AddComponent<TextMesh>();
         text.transform.SetPositionAndRotation(center + normal * (Extent(normal) * 0.5f + 0.002f), rotation);
-        text.font = nameplateFont;
+        text.font = font;
         text.fontSize = 64;
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
@@ -142,14 +156,17 @@ public class RoomPassage : MonoBehaviour
         renderer.sharedMaterial = text.font.material;
 
         Vector3 textSize = renderer.localBounds.size;
-        if (textSize.x > 0f && textSize.y > 0f)
+        if (textSize.x <= 0f || textSize.y <= 0f)
         {
-            float scale = Mathf.Min(Extent(rotation * Vector3.right) / textSize.x,
-                Extent(rotation * Vector3.up) / textSize.y);
-            text.transform.localScale = Vector3.one * (scale * 0.94f);
+            Destroy(text.gameObject);
+            return default;
         }
+
+        float fitScale = Mathf.Min(Extent(rotation * Vector3.right) / textSize.x,
+            Extent(rotation * Vector3.up) / textSize.y) * 0.94f;
         text.transform.SetParent(sign, true);
-        oldText.enabled = false;
+        if (!keepPlate) oldText.enabled = false;
+        return (text.transform, fitScale);
     }
 
     static Transform FindInRoom(Transform room, string name)

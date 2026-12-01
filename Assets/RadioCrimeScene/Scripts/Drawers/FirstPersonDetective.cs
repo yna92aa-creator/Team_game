@@ -146,7 +146,7 @@ public class FirstPersonDetective : MonoBehaviour
             SetupRadioCaseEffects();
         }
         SetCursorLocked(true);
-        _deductionEntry = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseRequest);
+        _deductionEntry = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseBriefings);
 
         Debug.Log($"[Detective] 1인칭 시작 — 콜라이더 {colliders}개 추가, 시작 위치 {transform.position:F2}. " +
                   "WASD 이동 / Shift 달리기 / 마우스 둘러보기 / 왼쪽 클릭 서랍 열기 / Esc 커서 표시");
@@ -453,22 +453,13 @@ public class FirstPersonDetective : MonoBehaviour
         _deduction?.ShowReport();
     }
 
-    void OpenCaseRequest()
-    {
-        if (_deduction != null && _deduction.IsRequestOpen)
-        {
-            _deduction.Close();
-            return;
-        }
-        if (!IsDeductionOpen) OpenDeduction();
-        _deduction?.ShowRequest();
-    }
+    void OpenCaseBriefings() => OpeningSequence.LoadCaseBriefings();
 
     void LateUpdate()
     {
         UpdateWalkingAudio(_walkingAudio, _walkingThisFrame, ref _walkingAudioStarted);
         _deductionEntry?.SetVisible(true, MobileTouchControls.Active,
-            IsDeductionOpen, _deduction != null && _deduction.IsRequestOpen);
+            IsDeductionOpen);
     }
 
     void OnDisable()
@@ -481,7 +472,7 @@ public class FirstPersonDetective : MonoBehaviour
     void Update()
     {
         _walkingThisFrame = false;
-        if (IsDeductionOpen && !_deduction.IsRequestOpen && Keyboard.current?.f8Key.wasPressedThisFrame == true)
+        if (IsDeductionOpen && Keyboard.current?.f8Key.wasPressedThisFrame == true)
             _deduction.ShowDeduction();
         if (IsDeductionOpen) return;
         if (CanOpenDeduction && Keyboard.current?.f8Key.wasPressedThisFrame == true)

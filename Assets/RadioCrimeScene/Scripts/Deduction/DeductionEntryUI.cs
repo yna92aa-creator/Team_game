@@ -12,10 +12,17 @@ sealed class DeductionEntryUI
     readonly RectTransform area, report, request;
     readonly TMP_Text label, shortcut;
     readonly Texture2D icon;
+    readonly AudioClip clickClip;
+    readonly AudioSource clickSource;
 
     public DeductionEntryUI(Transform owner, Action onOpen, Action onReport, Action onRequest, Texture2D folderIcon = null)
     {
         icon = folderIcon ? folderIcon : Resources.Load<Texture2D>("CaseReport_Icon");
+        clickClip = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
+        // Keep the source active when opening a panel hides the folder HUD.
+        clickSource = owner.gameObject.AddComponent<AudioSource>();
+        clickSource.playOnAwake = false;
+        clickSource.spatialBlend = 0f;
         root = new GameObject("Deduction HUD", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
         root.transform.SetParent(owner, false);
@@ -73,11 +80,16 @@ sealed class DeductionEntryUI
         text.raycastTarget = false;
         var button = folder.GetComponent<Button>();
         DeductionSubmissionUI.StyleControl(button, image);
-        button.onClick.AddListener(() => action());
+        button.onClick.AddListener(() =>
+        {
+            if (clickClip)
+                clickSource.PlayOneShot(clickClip, OpeningSequence.MenuClickVolume);
+            action();
+        });
         return folder;
     }
 
-    public void SetVisible(bool visible, bool touch, bool deductionOpen = false, bool requestOpen = false)
+    public void SetVisible(bool visible, bool touch, bool deductionOpen = false)
     {
         if (visible && !label.font)
         {
@@ -85,7 +97,7 @@ sealed class DeductionEntryUI
             shortcut.font = DeductionSubmissionUI.ShortcutFont;
         }
         canvas.sortingOrder = deductionOpen ? 1201 : 100;
-        root.SetActive(visible && !requestOpen);
+        root.SetActive(visible);
         var key = shortcut.gameObject;
         if (key.activeSelf == touch)
             key.SetActive(!touch);

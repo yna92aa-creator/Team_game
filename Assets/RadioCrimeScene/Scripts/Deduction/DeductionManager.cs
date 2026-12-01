@@ -26,7 +26,6 @@ public sealed class DeductionManager : MonoBehaviour
 
     public bool IsOpen => open;
     public bool IsDeductionPageOpen => open && ui.IsDeductionVisible;
-    public bool IsRequestOpen => open && ui.IsRequestVisible;
 
     public void Open()
     {
@@ -43,8 +42,8 @@ public sealed class DeductionManager : MonoBehaviour
             catch (ArgumentException) { data = null; }
             quiz = DeductionQuiz.ForScene(scenePath);
             ui = quiz != null
-                ? new DeductionSubmissionUI(transform, null, Submit, ResumeInvestigation, scenePath, quiz, SubmitQuiz)
-                : new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation, scenePath);
+                ? new DeductionSubmissionUI(transform, null, Submit, ResumeInvestigation, quiz, SubmitQuiz)
+                : new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation);
             var menuClick = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
             if (menuClick)
             {
@@ -68,11 +67,6 @@ public sealed class DeductionManager : MonoBehaviour
     public void ShowReport()
     {
         if (open) ui.ShowReport();
-    }
-
-    public void ShowRequest()
-    {
-        if (open) ui.ShowRequest();
     }
 
     public void ShowDeduction()

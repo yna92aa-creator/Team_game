@@ -14,6 +14,7 @@ sealed partial class DeductionSubmissionUI
     TMP_Text[] quizMarks;
     RectTransform quizFeedbackBox;
     ScrollRect quizScroll;
+    Button quizRetry, quizOtherCase;
 
     const float SuspectBlockHeight = 112f;
     const float QuestionBlockHeight = 158f;
@@ -143,7 +144,12 @@ sealed partial class DeductionSubmissionUI
         quizFeedbackBox = FramedBox("Detective feedback", page, .04f, .2f, .7f, .3f, new Color32(43, 45, 43, 255), Rim);
         quizFeedback = Label(quizFeedbackBox, "", .03f, .1f, .97f, .9f, 18);
         MakeButton(page, "조사로 돌아가기", .04f, .05f, .265f, .15f, onClose);
-        MakeButton(page, "다시 추리하기", .73f, .05f, .96f, .15f, ShowQuizForm);
+        quizRetry = MakeButton(page, "다시 추리하기", .73f, .05f, .96f, .15f, ShowQuizForm);
+        quizOtherCase = MakeButton(page, "다른 사건 조사하기", .735f, .05f, .96f, .15f, () =>
+        {
+            onClose();
+            OpeningSequence.LoadCaseBriefings();
+        });
         page.gameObject.SetActive(false);
 
         return (quizStatus, quizSubmit, group, selectionLabel, page);
@@ -164,6 +170,8 @@ sealed partial class DeductionSubmissionUI
         bool passed = score == total;
         quizVerdict.text = passed ? "사건 종결" : "추가 수사가 필요하다";
         quizVerdict.color = passed ? (Color)new Color32(180, 198, 166, 255) : Accent;
+        quizRetry.gameObject.SetActive(!passed);
+        quizOtherCase.gameObject.SetActive(passed);
         quizSummary.text = $"정답 {score} / {total}";
         float verdictWidth = quizVerdict.GetPreferredValues(quizVerdict.text).x;
         quizSummary.rectTransform.offsetMin = new Vector2(verdictWidth + 24f, 0);

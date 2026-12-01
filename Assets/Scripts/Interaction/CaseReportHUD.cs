@@ -95,7 +95,7 @@ public partial class CaseReportHUD : MonoBehaviour
         }
         viewer.SetActive(false);
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
-        folders = new DeductionEntryUI(transform, ToggleDeduction, Open, ToggleRequest, icon);
+        folders = new DeductionEntryUI(transform, ToggleDeduction, Open, OpenCaseBriefings, icon);
         activeHud = this;
     }
 
@@ -115,7 +115,7 @@ public partial class CaseReportHUD : MonoBehaviour
             else if (viewer.activeSelf) Close();
             else deduction.Close();
         }
-        if (!deduction.IsRequestOpen && keyboard?.f8Key.wasPressedThisFrame == true)
+        if (keyboard?.f8Key.wasPressedThisFrame == true)
             OpenDeduction();
         RefreshMenu();
     }
@@ -141,17 +141,10 @@ public partial class CaseReportHUD : MonoBehaviour
         RefreshMenu();
     }
 
-    void ToggleRequest()
+    void OpenCaseBriefings()
     {
         if (!CanOpenMenu) return;
-        if (deduction.IsRequestOpen)
-            deduction.Close();
-        else
-        {
-            deduction.Open();
-            deduction.ShowRequest();
-        }
-        RefreshMenu();
+        OpeningSequence.LoadCaseBriefings();
     }
 
     void Open()
@@ -171,7 +164,7 @@ public partial class CaseReportHUD : MonoBehaviour
 
     void RefreshMenu()
     {
-        folders.SetVisible(CanOpenMenu, Application.isMobilePlatform, deduction.IsOpen, deduction.IsRequestOpen);
+        folders.SetVisible(CanOpenMenu, Application.isMobilePlatform, deduction.IsOpen);
         if (IsOpen == controlsPaused) return;
         if (IsOpen)
         {

@@ -39,8 +39,6 @@ public sealed class OpeningSequence : MonoBehaviour
     public Camera outputCamera;
     [Tooltip("Optional supplied title card. The opening dissolves into the footprint POV.")]
     public Texture2D titleCard;
-    // Tiles are ordered left to right, top to bottom, with 32 pixels of neighbouring image at internal edges.
-    [SerializeField] Texture2D[] titleCardTiles;
     [SerializeField, Tooltip("Case photos in display order, after the detective briefing.")]
     Texture2D[] caseBriefingImages = new Texture2D[3];
     [SerializeField, Min(0), Tooltip("Extra space between lines in the radio case briefing at 1600 × 900.")]
@@ -120,6 +118,8 @@ public sealed class OpeningSequence : MonoBehaviour
     Texture2D caseNotebookBackground;
     Texture2D[] casePhotos;
     AsyncOperation caseSceneLoad;
+    AsyncOperation caseBriefingUnload;
+    static AsyncOperation caseBriefingLoad;
     float caseSceneActivationTime;
     float dialogueStartedAt = -1;
     GUIStyle presentationButton, dialogueBody, dialogueSpeaker, caseTitle, caseDescription;
@@ -203,6 +203,16 @@ public sealed class OpeningSequence : MonoBehaviour
         }
     }
 
+    internal static void LoadCaseBriefings()
+    {
+        const string openingScenePath = "Assets/Scenes/OpeningCinematic.unity";
+        if ((caseBriefingLoad != null && !caseBriefingLoad.isDone) ||
+            SceneManager.GetSceneByPath(openingScenePath).isLoaded)
+            return;
+
+        caseBriefingLoad = SceneManager.LoadSceneAsync(openingScenePath, LoadSceneMode.Additive);
+    }
+
     void Start()
     {
         if (!outputCamera || beats == null || beats.Length != 8 || beats[0].poses == null ||
@@ -272,6 +282,17 @@ public sealed class OpeningSequence : MonoBehaviour
         director.playOnAwake = false;
         director.time = 0;
         director.Evaluate();
+        if (caseBriefingLoad != null)
+        {
+            caseBriefingLoad = null;
+            SkipOpening();
+            string previousScenePath = previousActiveScene.path;
+            int currentCase = Array.FindIndex(CaseBriefings, briefing => briefing.ScenePath == previousScenePath);
+            if (currentCase >= 0)
+                caseBriefingIndex = currentCase;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.delayCall += () =>
         {
@@ -1024,7 +1045,7 @@ public sealed class OpeningSequence : MonoBehaviour
             if (i == 3)
                 Cue(start + DoorSwingStart * beatSeconds[i], time, doorClip, onDoor, openingMusicVolume);
             if (i == 7)
-                Cue(start + .24 * beat.seconds, time, paperClip, onPaper);
+                Cue(start + .24 * beat.seconds + .3, time, paperClip, onPaper);
             start += beatSeconds[i];
         }
     }
@@ -1367,10 +1388,17 @@ public sealed class OpeningSequence : MonoBehaviour
             }
         }
 
-        bool next = caseSceneLoad == null && DrawNextCaseButton(Area(1406, 780, 164, 110), fit);
-        if (briefing.ScenePath != null && caseSceneLoad == null &&
+        bool canSelectCase = caseSceneLoad == null && caseBriefingUnload == null;
+        bool next = canSelectCase && DrawNextCaseButton(Area(1406, 780, 164, 110), fit);
+        if (briefing.ScenePath != null && canSelectCase &&
             DrawCasePhotoEntry(photo, fit))
         {
+            if (previousActiveScene.isLoaded && briefing.ScenePath == previousActiveScene.path)
+            {
+                caseBriefingUnload = SceneManager.UnloadSceneAsync(gameObject.scene);
+                return;
+            }
+
             int sceneIndex = SceneUtility.GetBuildIndexByScenePath(briefing.ScenePath);
             if (sceneIndex >= 0)
             {
@@ -1499,50 +1527,8 @@ public sealed class OpeningSequence : MonoBehaviour
             Mathf.Clamp(center.y - height * .5f, 0, 1 - height), width, height);
         var color = GUI.color;
         GUI.color = new Color(1, 1, 1, alpha);
-        if (titleCardTiles != null && titleCardTiles.Length == 8 && Array.TrueForAll(titleCardTiles, tile => tile))
-            DrawTitleTiles(screen, crop);
-        else
-            GUI.DrawTextureWithTexCoords(screen, titleCard, crop, true);
+        GUI.DrawTextureWithTexCoords(screen, titleCard, crop, true);
         GUI.color = color;
-    }
-
-    void DrawTitleTiles(Rect screen, Rect crop)
-    {
-        const int columns = 4;
-        const int rows = 2;
-        const int tileWidth = 4096;
-        const int tileHeight = 4608;
-
-        for (int row = 0; row < rows; row++)
-        {
-            for (int column = 0; column < columns; column++)
-            {
-                float tileX = (float)column / columns;
-                float tileY = (float)(rows - 1 - row) / rows;
-                float left = Mathf.Max(crop.xMin, tileX);
-                float right = Mathf.Min(crop.xMax, tileX + 1f / columns);
-                float bottom = Mathf.Max(crop.yMin, tileY);
-                float top = Mathf.Min(crop.yMax, tileY + 1f / rows);
-                if (left >= right || bottom >= top)
-                    continue;
-
-                var tile = titleCardTiles[row * columns + column];
-                const int border = 32;
-                float borderLeft = column > 0 ? border : 0;
-                float borderBottom = row < rows - 1 ? border : 0;
-                var uv = new Rect(
-                    (borderLeft + (left - tileX) * columns * tileWidth) / tile.width,
-                    (borderBottom + (bottom - tileY) * rows * tileHeight) / tile.height,
-                    (right - left) * columns * tileWidth / tile.width,
-                    (top - bottom) * rows * tileHeight / tile.height);
-                var destination = new Rect(
-                    screen.x + (left - crop.xMin) / crop.width * screen.width,
-                    screen.y + (crop.yMax - top) / crop.height * screen.height,
-                    (right - left) / crop.width * screen.width,
-                    (top - bottom) / crop.height * screen.height);
-                GUI.DrawTextureWithTexCoords(destination, tile, uv, true);
-            }
-        }
     }
 
     void StartFromTitle()

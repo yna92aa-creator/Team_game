@@ -55,6 +55,7 @@ public class FirstPersonWalker : MonoBehaviour
     AudioSource walkingAudio;
     bool walkingThisFrame, walkingAudioStarted;
     Collider walkableSurface;
+    internal System.Func<Vector2, bool> IsOverSceneMenu { get; set; }
 
     internal static bool UsesDesktopMouse
     {
@@ -126,7 +127,9 @@ public class FirstPersonWalker : MonoBehaviour
             }
 
             clicked = !restoring && mouse.leftButton.wasPressedThisFrame;
-            if (!captureMouse && clicked && !CaseReportHUD.ContainsFolder(mouse.position.ReadValue()))
+            Vector2 pointer = mouse.position.ReadValue();
+            if (!captureMouse && clicked && !CaseReportHUD.ContainsFolder(pointer) &&
+                IsOverSceneMenu?.Invoke(pointer) != true)
             {
                 captureMouse = true;
                 SetMouseCapture(true);
