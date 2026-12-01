@@ -8,7 +8,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
-sealed class DeductionSubmissionUI : IDisposable
+sealed partial class DeductionSubmissionUI : IDisposable
 {
     static TMP_FontAsset koreanFont;
     internal static TMP_FontAsset KoreanFont => koreanFont != null
@@ -55,7 +55,12 @@ sealed class DeductionSubmissionUI : IDisposable
     GameObject ownedEventSystem;
 
     public DeductionSubmissionUI(Transform owner, Suspect[] options,
+<<<<<<< HEAD
         Action<PlayerAnswer> onSubmit, Action onResumeInvestigation)
+=======
+        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation, string scenePath,
+        DeductionQuiz quizData = null, Action<string, string[]> onQuizSubmit = null)
+>>>>>>> 5bf84c6e289186ff60036d85607ecfa484df6d16
     {
         font = InterfaceFont;
         root = new GameObject("Deduction Canvas", typeof(RectTransform), typeof(Canvas),
@@ -78,6 +83,14 @@ sealed class DeductionSubmissionUI : IDisposable
         heading.fontSizeMin = 16;
         heading.fontSizeMax = 34;
         form = Box("Submission", sheet, .025f, .035f, .975f, .865f, Paper);
+        if (quizData != null)
+        {
+            (status, submit, suspects, selection, resultPage) = BuildQuiz(quizData, onQuizSubmit, onResumeInvestigation);
+            reportPage = BuildRadioReport(onResumeInvestigation);
+            requestPage = BuildRequestPage(onResumeInvestigation, scenePath);
+            root.SetActive(false);
+            return;
+        }
         var suspectPanel = FramedBox("Suspects", form, .015f, .805f, .985f, .99f, Panel, Rim);
         selection = Label(suspectPanel, "범인 지목", .024f, .55f, .975f, .96f, 21);
         selection.fontStyle = FontStyles.Bold;
@@ -272,7 +285,10 @@ sealed class DeductionSubmissionUI : IDisposable
     public void SetBusy(bool busy)
     {
         submit.interactable = !busy;
-        motive.interactable = evidence.interactable = timeline.interactable = !busy;
+        if (quizInputs != null)
+            foreach (var input in quizInputs) input.interactable = !busy;
+        else
+            motive.interactable = evidence.interactable = timeline.interactable = !busy;
         foreach (var toggle in suspects.GetComponentsInChildren<Toggle>()) toggle.interactable = !busy;
         SetStatus(busy ? "탐정이 답안을 읽고 있습니다…" : "");
     }

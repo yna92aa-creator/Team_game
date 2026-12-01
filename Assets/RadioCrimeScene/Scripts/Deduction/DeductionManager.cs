@@ -16,6 +16,7 @@ public sealed class DeductionManager : MonoBehaviour
     [SerializeField, Min(1)] int timeoutSeconds = 45;
 
     CaseAnswerData data;
+    DeductionQuiz quiz;
     DeductionSubmissionUI ui;
     AudioSource menuClickSource;
     UnityWebRequest pending;
@@ -39,7 +40,10 @@ public sealed class DeductionManager : MonoBehaviour
                 asset = Resources.Load<TextAsset>("Deduction/rainy_night_radio_01");
             try { if (asset != null) data = JsonUtility.FromJson<CaseAnswerData>(asset.text); }
             catch (ArgumentException) { data = null; }
-            ui = new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation);
+            quiz = DeductionQuiz.ForScene(scenePath);
+            ui = quiz != null
+                ? new DeductionSubmissionUI(transform, null, Submit, ResumeInvestigation, scenePath, quiz, SubmitQuiz)
+                : new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation, scenePath);
             var menuClick = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
             if (menuClick)
             {
@@ -56,7 +60,7 @@ public sealed class DeductionManager : MonoBehaviour
         Cursor.visible = true;
         open = true;
         ui.Show();
-        if (data == null)
+        if (data == null && quiz == null)
             ui.SetSubmissionUnavailable("이 사건의 추리 채점은 아직 제공되지 않습니다.");
     }
 
@@ -130,6 +134,26 @@ public sealed class DeductionManager : MonoBehaviour
         ui.SetBusy(true);
         StopAllCoroutines();
         StartCoroutine(Grade(answer));
+    }
+
+    // 문제형 최종 추리(03 교수 살인사건): 키워드로 바로 채점
+    void SubmitQuiz(string suspectId, string[] answers)
+    {
+        if (busy) return;
+        if (!int.TryParse(suspectId, out int suspect))
+        {
+            ui.SetStatus("범인을 한 명 지목해 주세요.");
+            return;
+        }
+        if (answers.Any(string.IsNullOrWhiteSpace))
+        {
+            ui.SetStatus("모든 문제의 답을 작성해 주세요.");
+            return;
+        }
+        var correct = new bool[answers.Length];
+        for (int i = 0; i < answers.Length; i++) correct[i] = quiz.IsCorrect(i, answers[i]);
+        StopAllCoroutines();
+        StartCoroutine(ui.ShowQuizResult(suspect == quiz.CulpritIndex, correct));
     }
 
     IEnumerator Grade(PlayerAnswer answer)

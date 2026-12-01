@@ -67,8 +67,8 @@ public class MailDatabase : ScriptableObject
         });
         mails.Add(new MailItem {
             folder = MailFolder.Inbox, listName = "대한대학교", personName = "대한대학교", personAddress = "notice@daehan.ac.kr",
-            date = "2026-09-22 14:17", subject = "[대한대학교] 2026학년도 2학기 수강신청 안내",
-            body = "안녕하세요, 한지석님.\n대한대학교 학사운영팀입니다.\n\n2026학년도 2학기 수강신청 정정 일정을 안내드립니다.\n\n- 수강신청 정정 기간 : 10월 20일(화) ~ 10월 22일(목)\n- 신청 방법 : 학교 포털 > 학사서비스 > 수강신청\n\n자세한 내용은 학교 홈페이지의 학사공지에서 확인하실 수 있습니다.\n감사합니다.\n\n대한대학교 학사운영팀 드림"
+            date = "2026-09-08 14:17", subject = "2026년 2학기 수강신청 정정기간 관련 안내",
+            body = "안녕하세요. 대한대학교 학사 운영팀입니다.\n2026학년도 2학기 수강신청 정정기간이 변경되어 안내드립니다.\n\n- 수강신청 정정기간 : 9월 10일(화) ~ 9월 17일(화)\n- 신청 방법 : 학교 포털 > 학사서비스 > 수강신청\n\n자세한 내용은 학교 홈페이지의 학사공지에서 확인하실 수 있습니다.\n감사합니다.\n\n대한대학교 학사운영팀 드림"
         });
         mails.Add(new MailItem {
             folder = MailFolder.Inbox, listName = "행복홈쇼핑", personName = "행복홈쇼핑", personAddress = "event@happyhome.co.kr",
@@ -85,14 +85,14 @@ public class MailDatabase : ScriptableObject
         mails.Add(new MailItem {
             folder = MailFolder.Inbox, listName = "대한대학교 도서관", personName = "대한대학교 도서관", personAddress = "library@daehan.ac.kr",
             date = "2026-09-11 11:08", subject = "[도서관] 반납 도서 연체 안내",
-            body = "안녕하세요, 대한대학교 도서관입니다.\n\n대출하신 도서의 반납 기한이 지나 안내드립니다.\n\n대출 도서 : 「근대 유럽의 공연문화」 외 1권\n반납 기한 : 2026년 9월 10일(목)\n\n연체 기간 동안에는 도서 대출이 제한됩니다.\n빠른 시일 내에 반납해 주시기 바랍니다.\n\n감사합니다.\n대한대학교 도서관 드림"
+            body = "안녕하세요, 대한대학교 도서관입니다.\n\n대출하신 도서의 반납 기한이 지나 안내드립니다.\n\n대출 도서 : 「근대 유럽의 공연문화」 외 1권\n반납 기한 : 2026년 9월 10일(화)\n\n연체 기간 동안에는 도서 대출이 제한됩니다.\n빠른 시일 내에 반납해 주시기 바랍니다.\n\n감사합니다.\n대한대학교 도서관 드림"
         });
 
         // ── 보낸 메일함 (1) ──
         mails.Add(new MailItem {
             folder = MailFolder.Sent, listName = "별빛출판사", personName = "별빛출판사", personAddress = "contract@starlightpub.co.kr",
             date = "2026-09-28 21:07", subject = "[답신] 계약 관련 서류 추가 확인 및 서명 일정 안내",
-            body = "안녕하세요.\n한지석입니다.\n\n말씀해 주신 일정 확인했습니다.\n9월 29일(월) 저녁 7시까지 연구실로 방문 부탁드립니다.\n\n감사합니다.\n\n한지석 드림."
+            body = "안녕하세요.\n한지석입니다.\n\n말씀해 주신 일정 확인했습니다.\n9월 29일(일) 저녁 7시까지 연구실로 방문 부탁드립니다.\n\n감사합니다.\n\n한지석 드림."
         });
 
         // ── 스팸 메일함 (1) ──

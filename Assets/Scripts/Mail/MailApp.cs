@@ -407,7 +407,9 @@ public partial class MailApp : MonoBehaviour
         visible.Clear();
         if (Online)
             foreach (var m in mails)
-                if (InView(m, v) && Matches(m)) visible.Add(m);   // 순서는 MailDatabase 순서 그대로
+                if (InView(m, v) && Matches(m)) visible.Add(m);
+        // 받은 날짜 최신순 ("2026-09-28 10:24" 형식이라 문자열 비교로 정렬됨)
+        visible.Sort((a, b) => string.CompareOrdinal(b.data.date, a.data.date));
 
         selected = visible.Count > 0 ? visible[0] : null;
         if (selected != null) selected.unread = false;
