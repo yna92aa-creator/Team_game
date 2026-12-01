@@ -923,11 +923,11 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
-  cloudProjectId: ad53a3c1-04f3-4efa-b20e-3d39075fbef1
+  cloudProjectId: 1137195b-88ac-4f3d-ad6f-07ca90c5d2c7
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: My project 2026-11-26_09-58-17
-  organizationId: tangogrand
+  projectName: Team_1
+  organizationId: yna92aa
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
   hmiLoadingImage: {fileID: 0}

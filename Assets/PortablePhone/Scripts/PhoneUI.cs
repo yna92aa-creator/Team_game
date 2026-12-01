@@ -430,7 +430,13 @@ public partial class PhoneUI : MonoBehaviour
             card.type = Image.Type.Sliced;
             var icon = Img(card.transform, "AppIcon", 30f, 22f, 40f, 40f, rounded, iconColor);
             icon.type = Image.Type.Sliced;
-            NoticeText(Txt(icon.transform, app.Length > 0 ? app.Substring(0, 1) : "", 0f, 0f, 40f, 40f, 24, Color.white, TextAnchor.MiddleCenter, true));
+            var initial = Txt(icon.transform, app.Length > 0 ? app.Substring(0, 1) : "", 0f, 0f, 40f, 40f, 28,
+                Color.white, TextAnchor.MiddleCenter, false);
+            initial.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var initialRect = initial.rectTransform;
+            initialRect.anchorMin = initialRect.anchorMax = initialRect.pivot = new Vector2(0.5f, 0.5f);
+            initialRect.anchoredPosition = Vector2.zero;
+            NoticeText(initial);
             NoticeText(Txt(card.transform, app, 84f, 18f, w - 300f, 48f, 30, new Color32(90, 96, 112, 255), TextAnchor.MiddleLeft, false));
             NoticeText(Txt(card.transform, date, w - 230f, 18f, 200f, 48f, 30, new Color32(90, 96, 112, 255), TextAnchor.MiddleRight, false));
             NoticeText(Txt(card.transform, body, 30f, 74f, w - 60f, 56f, 36, new Color32(55, 59, 72, 255), TextAnchor.MiddleLeft, false));
@@ -503,7 +509,7 @@ public partial class PhoneUI : MonoBehaviour
             var initial = string.IsNullOrEmpty(conv.title) ? "?" : conv.title.Substring(0, 1);
             Txt(avatar.transform, initial, 0, 0, 86, 86, 37, Color.white, TextAnchor.MiddleCenter, true);
 
-            Txt(row.transform, conv.title, 140, 24, 420, 51, 36, Dark, TextAnchor.MiddleLeft, true);
+            Txt(row.transform, conv.title, 140, 24, 420, 51, 43, Dark, TextAnchor.MiddleLeft, true);
             var last = conv.messages.Count > 0 ? conv.messages[conv.messages.Count - 1] : null;
             if (last != null)
             {
@@ -514,7 +520,7 @@ public partial class PhoneUI : MonoBehaviour
                 Txt(row.transform, preview, 140, 81, 602, 46, 30, secondary, TextAnchor.MiddleLeft, false);
                 // 날짜가 따로 있으면 목록에는 날짜를 보여 준다 (지난 대화는 휴대폰도 날짜로 표시)
                 string when = string.IsNullOrEmpty(last.date) ? last.time : ShortDate(last.date);
-                Txt(row.transform, when, 566, 26, 178, 45, 25, secondary, TextAnchor.MiddleRight, false);
+                Txt(row.transform, when, 566, 26, 178, 45, 30, secondary, TextAnchor.MiddleRight, false);
             }
         }
         SetPage(listPage);
@@ -525,7 +531,7 @@ public partial class PhoneUI : MonoBehaviour
         var conv = content.conversations[index];
         threadTitle.text = conv.title;
         SetPage(threadPage);
-        FillBubbles(threadContent, conv, SW, 500f, 45, 23);
+        FillBubbles(threadContent, conv, SW, 500f, 45, 29);
         Canvas.ForceUpdateCanvases();
         threadScroll.verticalNormalizedPosition = 0f;   // 최신 문자가 보이게 맨 아래로
     }
@@ -552,7 +558,7 @@ public partial class PhoneUI : MonoBehaviour
                 string label = LongDate(m.date);
                 float lw = label.Length * timeSize * 1.05f + 48f * k;
                 var pill = Img(parent, "DatePill", (width - lw) / 2, y, lw, 46f * k, rounded, new Color32(236, 234, 242, 255));
-                Txt(pill.transform, label, 0, 0, lw, 46f * k, timeSize, Gray, TextAnchor.MiddleCenter, false);
+                Txt(pill.transform, label, 0, 0, lw, 46f * k, timeSize, new Color32(100, 97, 112, 255), TextAnchor.MiddleCenter, false);
                 y += 46f * k + 24f * k;
             }
 
@@ -587,7 +593,7 @@ public partial class PhoneUI : MonoBehaviour
                 y += bh + 10f * k;
                 continue;
             }
-            Txt(parent, m.time, m.sent ? width - side - 300 : side, y + bh + 4, 300, timeSize * 1.5f, timeSize, Gray,
+            Txt(parent, m.time, m.sent ? width - side - 300 : side, y + bh + 4, 300, timeSize * 1.5f, timeSize, new Color32(100, 97, 112, 255),
                 m.sent ? TextAnchor.UpperRight : TextAnchor.UpperLeft, false);
             y += bh + timeSize * 2.4f;
         }
@@ -739,7 +745,7 @@ public partial class PhoneUI : MonoBehaviour
         var backText = Txt(threadPanel.transform, "‹", 14, 8, 70, 80, 64, Dark, TextAnchor.MiddleCenter, false);
         backText.raycastTarget = true;
         Btn(backText, BackToMessageList, playTap: false);
-        threadTitle = Txt(threadPanel.transform, "", 88, 18, 640, 60, 34, Dark, TextAnchor.MiddleLeft, true);
+        threadTitle = Txt(threadPanel.transform, "", 88, 18, 640, 60, 43, Dark, TextAnchor.MiddleLeft, true);
 
         var viewport = NewRect("Viewport", threadPanel.transform);
         Place(viewport, 0, 100, SW, SH - 92 - 200 - 110);
