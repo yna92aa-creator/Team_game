@@ -39,8 +39,6 @@ public sealed class OpeningSequence : MonoBehaviour
     public Camera outputCamera;
     [Tooltip("Optional supplied title card. The opening dissolves into the footprint POV.")]
     public Texture2D titleCard;
-    // Tiles are ordered left to right, top to bottom, with 32 pixels of neighbouring image at internal edges.
-    [SerializeField] Texture2D[] titleCardTiles;
     [SerializeField, Tooltip("Case photos in display order, after the detective briefing.")]
     Texture2D[] caseBriefingImages = new Texture2D[3];
     [SerializeField, Min(0), Tooltip("Extra space between lines in the radio case briefing at 1600 × 900.")]
@@ -1529,50 +1527,8 @@ public sealed class OpeningSequence : MonoBehaviour
             Mathf.Clamp(center.y - height * .5f, 0, 1 - height), width, height);
         var color = GUI.color;
         GUI.color = new Color(1, 1, 1, alpha);
-        if (titleCardTiles != null && titleCardTiles.Length == 8 && Array.TrueForAll(titleCardTiles, tile => tile))
-            DrawTitleTiles(screen, crop);
-        else
-            GUI.DrawTextureWithTexCoords(screen, titleCard, crop, true);
+        GUI.DrawTextureWithTexCoords(screen, titleCard, crop, true);
         GUI.color = color;
-    }
-
-    void DrawTitleTiles(Rect screen, Rect crop)
-    {
-        const int columns = 4;
-        const int rows = 2;
-        const int tileWidth = 4096;
-        const int tileHeight = 4608;
-
-        for (int row = 0; row < rows; row++)
-        {
-            for (int column = 0; column < columns; column++)
-            {
-                float tileX = (float)column / columns;
-                float tileY = (float)(rows - 1 - row) / rows;
-                float left = Mathf.Max(crop.xMin, tileX);
-                float right = Mathf.Min(crop.xMax, tileX + 1f / columns);
-                float bottom = Mathf.Max(crop.yMin, tileY);
-                float top = Mathf.Min(crop.yMax, tileY + 1f / rows);
-                if (left >= right || bottom >= top)
-                    continue;
-
-                var tile = titleCardTiles[row * columns + column];
-                const int border = 32;
-                float borderLeft = column > 0 ? border : 0;
-                float borderBottom = row < rows - 1 ? border : 0;
-                var uv = new Rect(
-                    (borderLeft + (left - tileX) * columns * tileWidth) / tile.width,
-                    (borderBottom + (bottom - tileY) * rows * tileHeight) / tile.height,
-                    (right - left) * columns * tileWidth / tile.width,
-                    (top - bottom) * rows * tileHeight / tile.height);
-                var destination = new Rect(
-                    screen.x + (left - crop.xMin) / crop.width * screen.width,
-                    screen.y + (crop.yMax - top) / crop.height * screen.height,
-                    (right - left) / crop.width * screen.width,
-                    (top - bottom) / crop.height * screen.height);
-                GUI.DrawTextureWithTexCoords(destination, tile, uv, true);
-            }
-        }
     }
 
     void StartFromTitle()
