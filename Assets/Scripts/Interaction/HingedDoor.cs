@@ -5,6 +5,7 @@ public class HingedDoor : MonoBehaviour, IInteractable
     [SerializeField] float openAngle = 95f;
     [SerializeField, Min(0.01f)] float duration = 0.35f;
     [SerializeField] HingedDoor pairedDoor;
+    [SerializeField] bool startsOpen;
 
     Quaternion closedRotation;
     float progress;
@@ -18,6 +19,12 @@ public class HingedDoor : MonoBehaviour, IInteractable
     void Awake()
     {
         closedRotation = transform.localRotation;
+        if (startsOpen)
+        {
+            IsOpen = true;
+            progress = 1f;
+            transform.localRotation = closedRotation * Quaternion.AngleAxis(openAngle, Vector3.up);
+        }
         if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
             openAudio = FirstPersonDetective.CreateCaseAudio(gameObject, "StorageRoomDoorOpen", .28f, false);
     }

@@ -779,7 +779,7 @@ public sealed class OpeningSequence : MonoBehaviour
 
     internal void Apply(int stage, float progress, double time)
     {
-        if (!ready || stage >= beats.Length || beats[stage].poses == null || beats[stage].poses.Length == 0)
+        if (!ready || walkDistances == null || stage < 0 || stage >= beats.Length || beats[stage].poses == null || beats[stage].poses.Length == 0)
             return;
         var beat = beats[stage];
         var poses = beat.poses;
