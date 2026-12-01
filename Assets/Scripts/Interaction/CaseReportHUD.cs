@@ -108,6 +108,8 @@ public partial class CaseReportHUD : MonoBehaviour
 
     void Update()
     {
+        if (folders == null || !viewer || !deduction) return;
+
         var keyboard = UnityEngine.InputSystem.Keyboard.current;
         if (keyboard?.escapeKey.wasPressedThisFrame == true)
         {
