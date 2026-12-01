@@ -8,6 +8,11 @@ using UnityEngine.Networking;
 [DisallowMultipleComponent]
 public sealed class DeductionManager : MonoBehaviour
 {
+    static readonly Dictionary<string, DeductionSubmissionUI.Draft> draftsByScene = new();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetDrafts() => draftsByScene.Clear();
+
     [SerializeField] TextAsset caseFile;
     [SerializeField] GradingSettings settings = new GradingSettings();
     [SerializeField] bool mockMode;
@@ -44,9 +49,14 @@ public sealed class DeductionManager : MonoBehaviour
             try { if (asset != null) data = JsonUtility.FromJson<CaseAnswerData>(asset.text); }
             catch (ArgumentException) { data = null; }
             quiz = DeductionQuiz.ForScene(scenePath);
+            if (!draftsByScene.TryGetValue(scenePath, out var draft))
+            {
+                draft = new DeductionSubmissionUI.Draft(quiz?.Questions.Length ?? 3);
+                draftsByScene.Add(scenePath, draft);
+            }
             ui = quiz != null
-                ? new DeductionSubmissionUI(transform, null, Submit, ResumeInvestigation, quiz, SubmitQuiz)
-                : new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation);
+                ? new DeductionSubmissionUI(transform, null, Submit, ResumeInvestigation, draft, quiz, SubmitQuiz)
+                : new DeductionSubmissionUI(transform, data?.suspects, Submit, ResumeInvestigation, draft);
             var menuClick = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
             if (menuClick)
             {
@@ -54,6 +64,7 @@ public sealed class DeductionManager : MonoBehaviour
                 menuClickSource.playOnAwake = false;
                 menuClickSource.clip = menuClick;
                 menuClickSource.volume = OpeningSequence.MenuClickVolume;
+                TeamGameSoundSettings.Register(menuClickSource);
             }
         }
         ui.SetMockMode(mockSession && quiz == null);
@@ -162,11 +173,11 @@ public sealed class DeductionManager : MonoBehaviour
         bool radio = quiz.UsesRadioGrading;
         bool culpritCorrect = suspect == quiz.CulpritIndex;
         var correct = new bool[answers.Length];
-        bool listenerPartialCredit = false;
+        var partialCredit = new HashSet<int>();
         Dictionary<int, string> unresolved;
         if (radio)
         {
-            unresolved = quiz.ResolveRadioAnswers(answers, out correct, out listenerPartialCredit);
+            unresolved = quiz.ResolveRadioAnswers(answers, out correct, out partialCredit);
         }
         else
         {
@@ -178,7 +189,7 @@ public sealed class DeductionManager : MonoBehaviour
         {
             busy = false;
             ui.SetBusy(false);
-            yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), listenerPartialCredit);
+            yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), partialCredit);
             yield break;
         }
 
@@ -195,7 +206,7 @@ public sealed class DeductionManager : MonoBehaviour
         }
 
         Dictionary<int, bool> verdicts = null;
-        bool geminiPartialCredit = false;
+        HashSet<int> geminiPartialCredit = null;
         if (operation != null)
         {
             yield return operation;
@@ -218,13 +229,13 @@ public sealed class DeductionManager : MonoBehaviour
             yield break;
         }
 
-        listenerPartialCredit |= geminiPartialCredit;
+        partialCredit.UnionWith(geminiPartialCredit);
         foreach (var verdict in verdicts)
         {
             if (verdict.Key == 1) culpritCorrect = verdict.Value;
             else correct[verdict.Key - 2] = verdict.Value;
         }
-        yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), listenerPartialCredit);
+        yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), partialCredit);
     }
 
     IEnumerator Grade(PlayerAnswer answer)

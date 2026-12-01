@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -14,7 +15,10 @@ sealed partial class DeductionSubmissionUI
     TMP_Text[] quizMarks;
     RectTransform quizFeedbackBox;
     ScrollRect quizScroll;
-    Button quizRetry, quizOtherCase;
+    Button quizRetry, quizOtherCase, quizHintButton;
+    RectTransform hintChat, hintChatReturnPage;
+
+    const string RadioPartialCreditHint = "최대한 추론과정을 자세히 쓴다면 부분 점수가 있을 것이다.";
 
     const float SuspectBlockHeight = 112f;
     const float QuestionBlockHeight = 158f;
@@ -62,6 +66,13 @@ sealed partial class DeductionSubmissionUI
         quizScroll.verticalScrollbar = scrollbar;
         quizScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
 
+        if (data.UsesRadioGrading)
+        {
+            var guidance = Block(content, "Detective guidance", 62f, Panel);
+            var hint = Label(guidance, RadioPartialCreditHint, .024f, .08f, .975f, .92f, 19);
+            hint.color = Muted;
+        }
+
         // 1. 범인 지목
         var suspectPanel = Block(content, "Suspects", SuspectBlockHeight, Panel);
         var selectionLabel = Label(suspectPanel, data.SuspectTitle, .024f, .56f, .975f, .95f, 21);
@@ -91,36 +102,41 @@ sealed partial class DeductionSubmissionUI
             {
                 if (!value)
                 {
-                    if (suspectId == id)
+                    if (draft.SuspectId == id)
                     {
-                        suspectId = null;
+                        draft.SuspectId = null;
                         selectionLabel.text = data.SuspectTitle;
                     }
                     return;
                 }
                 group.allowSwitchOff = false;
-                suspectId = id;
+                draft.SuspectId = id;
                 selectionLabel.text = data.SuspectTitle + " · " + name;
             });
+            if (draft.SuspectId == id) toggle.isOn = true;
             ForwardScroll(box.gameObject);
         }
 
         // 2~5. 서술 문제
         quizInputs = new TMP_InputField[data.Questions.Length];
         for (int i = 0; i < data.Questions.Length; i++)
+        {
             quizInputs[i] = QuestionBlock(content, data.Questions[i].Text);
+            BindDraftInput(quizInputs[i], i);
+        }
 
-        var quizStatus = Label(form, "", .245f, .019f, .70f, .139f, 17);
+        var quizStatus = Label(form, "", .37f, .019f, .70f, .139f, 17);
         quizStatus.color = Muted;
         quizStatus.enableAutoSizing = true;
         quizStatus.fontSizeMin = 12;
         quizStatus.fontSizeMax = 17;
         MakeButton(form, "조사로 돌아가기", .015f, .025f, .225f, .132f, onClose);
+        quizHintButton = MakeButton(form, "힌트", .24f, .025f, .35f, .132f, () => OpenHintChat(form));
         var quizSubmit = MakeButton(form, "탐정에게 제출하기", .72f, .025f, .985f, .132f, () =>
         {
             var answers = new string[quizInputs.Length];
             for (int i = 0; i < answers.Length; i++) answers[i] = quizInputs[i].text;
-            onSubmit(suspectId, answers);
+            onSubmit(draft.SuspectId, answers);
         }, primary: true);
 
         // 결과 화면
@@ -144,6 +160,7 @@ sealed partial class DeductionSubmissionUI
         quizFeedbackBox = FramedBox("Detective feedback", page, .04f, .2f, .7f, .3f, new Color32(43, 45, 43, 255), Rim);
         quizFeedback = Label(quizFeedbackBox, "", .03f, .1f, .97f, .9f, 18);
         MakeButton(page, "조사로 돌아가기", .04f, .05f, .265f, .15f, onClose);
+        MakeButton(page, "힌트", .285f, .05f, .415f, .15f, () => OpenHintChat(page));
         quizRetry = MakeButton(page, "다시 추리하기", .73f, .05f, .96f, .15f, ShowQuizForm);
         quizOtherCase = MakeButton(page, "다른 사건 조사하기", .735f, .05f, .96f, .15f, () =>
         {
@@ -151,8 +168,75 @@ sealed partial class DeductionSubmissionUI
             OpeningSequence.LoadCaseBriefings();
         });
         page.gameObject.SetActive(false);
+        BuildHintChat(data);
 
         return (quizStatus, quizSubmit, group, selectionLabel, page);
+    }
+
+    void BuildHintChat(DeductionQuiz data)
+    {
+        var topics = data.UsesRadioGrading
+            ? new[] { "범인 지목", "범행 동기", "출입 기록", "청취자 문자", "라디오 방송" }
+            : new[] { "범인 지목", "범행 동기", "살해 도구", "사망 시각", "이동 경로" };
+        var replies = data.UsesRadioGrading
+            ? new[]
+            {
+                "용의자들이 말한 동선과 출입 기록을 대조해 보게. 피해자와 마주칠 기회가 있었는지도 살펴보고.",
+                "편집 전후의 인터뷰 내용을 비교해 보게. 빠진 대목이 공개되면 누가 곤란해질까?",
+                "재입실 시각을 용의자의 결제와 복귀 기록 사이에 놓아 보게. 그때 확인할 수 없는 행적이 있나?",
+                "발신번호를 다른 전화기의 번호와 대조해 보게. 문자 접수와 방송 멘트 중 어느 쪽이 먼저였는지도 확인하게.",
+                "비 소식이 들어온 시각과 날씨 멘트가 나간 시각을 비교해 보게. 진행자가 실제 날씨를 반영했나?",
+            }
+            : new[]
+            {
+                "세 용의자와 피해자의 관계를 비교해 보게. 사건 직전에 피해자와 갈등이 있었는지도 살펴보고.",
+                "교수의 수상작과 학생의 과제를 비교해 보게. 두 작품에서 어떤 공통점을 찾았나?",
+                "현장 보고서에 나온 물건의 장식을 확인해 보게. 물건의 이름을 읽을 수 있는 사진이나 기록이 있나?",
+                "시계가 멈춘 시각을 다른 기록과 대조해 보게. 피해자가 살아 있었다는 걸 마지막으로 확인할 수 있는 기록은 뭔가?",
+                "복도 CCTV가 어디까지 찍는지 확인해 보게. 카메라에 잡히지 않고 같은 층에 갈 수 있는 길이 있나?",
+            };
+
+        hintChat = FramedBox("Detective chat", sheet, .039f, .05f, .961f, .857f, Panel, Rim);
+        var title = Label(hintChat, "탐정", .05f, .83f, .72f, .96f, 28);
+        title.fontStyle = FontStyles.Bold;
+        MakeButton(hintChat, "닫기", .79f, .84f, .95f, .95f, CloseHintChat);
+
+        var questionBubble = FramedBox("Player message", hintChat, .31f, .60f, .95f, .76f, Control, Rim);
+        var question = Label(questionBubble, "", .04f, .08f, .96f, .92f, 20);
+        questionBubble.gameObject.SetActive(false);
+        var replyBubble = FramedBox("Detective message", hintChat, .05f, .32f, .8f, .56f, Paper, Rim);
+        var reply = Label(replyBubble, "어느 부분을 같이 살펴볼까?", .04f, .08f, .96f, .92f, 21);
+        reply.enableAutoSizing = true;
+        reply.fontSizeMin = 14;
+        reply.fontSizeMax = 21;
+
+        for (int i = 0; i < topics.Length; i++)
+        {
+            int index = i;
+            float left = .05f + .18f * i;
+            MakeButton(hintChat, topics[i], left, .09f, left + .17f, .23f, () =>
+            {
+                question.text = topics[index] + "에 대해 힌트를 주세요.";
+                questionBubble.gameObject.SetActive(true);
+                reply.text = replies[index];
+            });
+        }
+        hintChat.gameObject.SetActive(false);
+    }
+
+    void OpenHintChat(RectTransform source)
+    {
+        hintChatReturnPage = source;
+        source.gameObject.SetActive(false);
+        hintChat.gameObject.SetActive(true);
+    }
+
+    void CloseHintChat()
+    {
+        if (hintChatReturnPage == null) return;
+        hintChat.gameObject.SetActive(false);
+        hintChatReturnPage.gameObject.SetActive(true);
+        hintChatReturnPage = null;
     }
 
     void ShowQuizForm()
@@ -163,7 +247,7 @@ sealed partial class DeductionSubmissionUI
         SetStatus("");
     }
 
-    public IEnumerator ShowQuizResult(bool culpritCorrect, bool[] answersCorrect, bool passed, bool listenerPartialCredit)
+    public IEnumerator ShowQuizResult(bool culpritCorrect, bool[] answersCorrect, bool passed, HashSet<int> partialCredit)
     {
         int total = answersCorrect.Length + 1, score = culpritCorrect ? 1 : 0;
         foreach (bool ok in answersCorrect) if (ok) score++;
@@ -171,18 +255,18 @@ sealed partial class DeductionSubmissionUI
         quizVerdict.color = passed ? (Color)new Color32(180, 198, 166, 255) : Accent;
         quizRetry.gameObject.SetActive(!passed);
         quizOtherCase.gameObject.SetActive(passed);
-        quizSummary.text = listenerPartialCredit ? $"점수 {score}.5 / {total}" : $"정답 {score} / {total}";
+        quizSummary.text = partialCredit.Count > 0 ? $"점수 {score + partialCredit.Count * 0.5m:0.#} / {total}" : $"정답 {score} / {total}";
         float verdictWidth = quizVerdict.GetPreferredValues(quizVerdict.text).x;
         quizSummary.rectTransform.offsetMin = new Vector2(verdictWidth + 24f, 0);
         for (int i = 0; i < quizMarks.Length; i++)
         {
             bool ok = i == 0 ? culpritCorrect : answersCorrect[i - 1];
-            bool partial = listenerPartialCredit && i == DeductionQuiz.RadioListenerQuestionIndex + 1;
+            bool partial = partialCredit.Contains(i + 1);
             quizMarks[i].text = ok ? "정답" : partial ? "부분 정답" : "오답";
             quizMarks[i].color = ok ? (Color)new Color32(180, 198, 166, 255) : partial ? Muted : Accent;
         }
         quizFeedback.text = passed ? "훌륭하군. 사건의 진상을 밝혀냈네."
-            : quiz.UsesRadioGrading ? "이 사건을 좀 더 조사하고 오게."
+            : quiz.UsesRadioGrading ? RadioPartialCreditHint
             : ProfessorHint(culpritCorrect, answersCorrect);
         form.gameObject.SetActive(false);
         resultPage.gameObject.SetActive(true);

@@ -46,6 +46,8 @@ public class SoheuiEvidenceSetup : MonoBehaviour
     void Restart()
     {
         if (routine != null) StopCoroutine(routine);
+        routine = null;
+        if (!SceneManager.GetSceneByPath(FirstPersonDetective.RadioScenePath).isLoaded) return;
         routine = StartCoroutine(SetupWhenReady());
     }
 
@@ -53,7 +55,6 @@ public class SoheuiEvidenceSetup : MonoBehaviour
     IEnumerator SetupWhenReady()
     {
         for (int i = 0; i < 3; i++) yield return null;
-        routine = null;   // 여기부터는 멈추지 않고 끝까지 (이름으로 찾으니 다시 돌아도 중복 생성 없음)
         var byName = CollectByName();
         SetupPhone(byName);
         for (int i = 0; i < 30; i++)   // 서랍에 DrawerToggle 이 붙을 때까지 (보통 바로)
@@ -62,6 +63,7 @@ public class SoheuiEvidenceSetup : MonoBehaviour
             yield return null;
         }
         SetupScript(byName);
+        routine = null;
     }
 
     static Dictionary<string, Transform> CollectByName()
@@ -70,7 +72,7 @@ public class SoheuiEvidenceSetup : MonoBehaviour
         for (int i = 0; i < SceneManager.sceneCount; i++)
         {
             var scene = SceneManager.GetSceneAt(i);
-            if (!scene.isLoaded) continue;
+            if (!scene.isLoaded || scene.path != FirstPersonDetective.RadioScenePath) continue;
             foreach (var root in scene.GetRootGameObjects())
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (!byName.ContainsKey(t.name)) byName[t.name] = t;

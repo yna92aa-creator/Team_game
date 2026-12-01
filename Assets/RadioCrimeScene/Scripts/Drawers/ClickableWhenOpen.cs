@@ -13,10 +13,20 @@ public class ClickableWhenOpen : MonoBehaviour
     [Tooltip("서랍이 열림 거리의 이 비율 이상 빠져나왔을 때부터 클릭 가능")]
     public float openFraction = 0.6f;
 
+    public void Bind(Openable owner)
+    {
+        _owner = owner;
+        _colliders = GetComponentsInChildren<Collider>();
+        _closedLocalPos = owner.transform.localPosition;
+        Apply();
+    }
+
     void Start()
     {
-        _owner = transform.parent != null ? transform.parent.GetComponentInParent<Openable>() : null;
-        _colliders = GetComponents<Collider>();
+        if (_owner == null && transform.parent != null)
+            _owner = transform.parent.GetComponentInParent<Openable>();
+        if (_colliders == null || _colliders.Length == 0)
+            _colliders = GetComponents<Collider>();
         if (_owner != null) _closedLocalPos = _owner.transform.localPosition;
         Apply();
     }

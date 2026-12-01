@@ -16,6 +16,7 @@ public class TapInteractor : MonoBehaviour
     [SerializeField] float reach = 2.5f;
     [SerializeField] LayerMask layers = ~0;
     const float DistantTapReach = 100f;   // 멀리서도 눌리는 물건(CCTV 등)은 보이기만 하면 반응
+    internal Camera ViewCamera => viewCamera != null ? viewCamera : Camera.main;
 
     void OnEnable() => TapInput.Tapped += OnTap;
     void OnDisable() => TapInput.Tapped -= OnTap;
@@ -34,9 +35,9 @@ public class TapInteractor : MonoBehaviour
         if (FirstPersonWalker.UsesDesktopMouse || PortablePhone.PhoneUI.IsOpen || PortablePhone.PhoneUI.JustClosed) return;
         // 게시판 등을 확대해서 보고 있을 때는 화면 아무 곳이나 탭하면 원래대로
         if (InspectTarget.Active != null) { InspectTarget.ExitActive(); return; }
-        if (CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;   // 보고서·대화 중에는 뒤쪽 물건 안 눌림
+        if (CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen || DialogueTarget.IsTalking) return;   // 보고서·대화 중에는 뒤쪽 물건 안 눌림
 
-        var cam = viewCamera != null ? viewCamera : Camera.main;
+        var cam = ViewCamera;
         if (cam == null) return;
 
         // 방금 움직인 서랍 등의 콜라이더 위치를 최신으로 맞춘 뒤 검사
@@ -48,14 +49,14 @@ public class TapInteractor : MonoBehaviour
 
     internal void InteractAtCenter()
     {
-        if (!isActiveAndEnabled || CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;
+        if (!isActiveAndEnabled || CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen || DialogueTarget.IsTalking) return;
         Physics.SyncTransforms();
         TargetAtCenter()?.Interact();
     }
 
     IInteractable TargetAtCenter()
     {
-        var cam = viewCamera != null ? viewCamera : Camera.main;
+        var cam = ViewCamera;
         return cam == null ? null : FindTarget(cam.ViewportPointToRay(new Vector3(.5f, .5f, 0f)));
     }
 

@@ -128,10 +128,10 @@ sealed class DeductionQuiz
         },
     };
 
-    public Dictionary<int, string> ResolveRadioAnswers(string[] answers, out bool[] correct, out bool listenerPartialCredit)
+    public Dictionary<int, string> ResolveRadioAnswers(string[] answers, out bool[] correct, out HashSet<int> partialCredit)
     {
         correct = new bool[Questions.Length];
-        listenerPartialCredit = false;
+        partialCredit = new HashSet<int>();
         var unresolved = new Dictionary<int, string>();
         for (int i = 0; i < Questions.Length; i++)
         {
@@ -144,7 +144,7 @@ sealed class DeductionQuiz
 
             if (i == RadioListenerQuestionIndex
                 && RadioListenerPartialAnswers.Any(partial => NormalizeRadioAnswer(partial) == normalized))
-                listenerPartialCredit = true;
+                partialCredit.Add(i + 2);
             else
                 unresolved.Add(i + 2, answer);
         }

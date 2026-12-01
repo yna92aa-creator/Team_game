@@ -446,18 +446,15 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   clues:
-  - objectName: Cup_Lip
-    label: "\uB9BD\uC2A4\uD2F1 \uC790\uAD6D\uC774 \uC788\uB294 \uCEF5"
-    image: {fileID: 0}
-  - objectName: Ad
-    label: "\uAD11\uACE0"
-    image: {fileID: 2800000, guid: b51b2042f7d26da49a20964fbeca8b45, type: 3}
+  - objectName: Magazine_Interview
+    label: "\uC778\uD130\uBDF0 \uC7A1\uC9C0"
+    image: {fileID: 2800000, guid: b0cde0a572a89d1468718f16c775677e, type: 3}
   - objectName: Jam
     label: "\uC7BC"
     image: {fileID: 2800000, guid: a077540d40c8fa943a872006e619a176, type: 3}
   - objectName: Menu_In
     label: "\uC2E4\uB0B4 \uBA54\uB274\uD310"
-    image: {fileID: 2800000, guid: c71591a1c3775ea459384224782807ba, type: 3}
+    image: {fileID: 2800000, guid: e46351296f013d84688eafa1f0d3610f, type: 3}
   - objectName: Sign_Clear
     label: "\uAC04\uD310"
     image: {fileID: 2800000, guid: a4053d3b87b7a4b429a697a7e05ac930, type: 3}
@@ -467,6 +464,7 @@ MonoBehaviour:
     image2: {fileID: 2800000, guid: 999d6da302a87c14399168f8be2bf6f2, type: 3}
     image3: {fileID: 2800000, guid: b3cc99f14ddafb14c86178a32a660f79, type: 3}
     image4: {fileID: 2800000, guid: 1cfb15be5d4dfc3438fa2b9976a06c3b, type: 3}
+  floorShotImage: {fileID: 2800000, guid: 8bc686ae17c1e9f44820544676bb67a5, type: 3}
   cafe: {fileID: 1931905311}
   walker: {fileID: 1468339222}
   interactor: {fileID: 1468339225}

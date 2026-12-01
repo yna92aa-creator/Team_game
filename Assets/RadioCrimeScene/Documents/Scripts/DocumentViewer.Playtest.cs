@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 
 public partial class DocumentViewer
 {
@@ -55,9 +56,22 @@ public partial class DocumentViewer
 
     bool TryBuildPlaytestDocument(string docId)
     {
+        if (docId == StudioScrapbook)
+        {
+            var spread = Resources.Load<Texture2D>("DocumentData/StudioScrapbook");
+            var pages = LoadPlaytestDocuments()?.scrapbook;
+            if (spread != null)
+            {
+                BuildScrapbookSpread(spread, pages);
+                return true;
+            }
+            if (pages == null || pages.Length == 0) return false;
+            BuildScrapbook(pages, 0, null);
+            return true;
+        }
+
         switch (docId)
         {
-            case StudioScrapbook:
             case StudioListenerReport:
             case StudioArchive0520:
             case WritersWhiteboard:
@@ -71,7 +85,6 @@ public partial class DocumentViewer
         if (documents == null) return false;
         switch (docId)
         {
-            case StudioScrapbook: BuildScrapbook(documents.scrapbook, 0); break;
             case StudioListenerReport: BuildPlaytestPage(documents.report, docId); break;
             case StudioArchive0520: BuildPlaytestPage(documents.archive, docId); break;
             case WritersWhiteboard: BuildWritersWhiteboard(documents.whiteboard); break;
@@ -80,7 +93,24 @@ public partial class DocumentViewer
         return true;
     }
 
-    void BuildScrapbook(EvidencePage[] pages, int index)
+    void BuildScrapbookSpread(Texture2D spread, EvidencePage[] pages)
+    {
+        Begin(spread.width, Color.clear, font, 0);
+        var page = NewRect("ScrapbookSpread", paperRt);
+        Place(page, 0, 0, spread.width, spread.height);
+        var image = page.gameObject.AddComponent<RawImage>();
+        image.texture = spread;
+        image.raycastTarget = false;
+        y = spread.height;
+        if (pages != null && pages.Length > 0)
+        {
+            PageArrow(width - 90, y, "›", () => BuildScrapbook(pages, 0, spread));
+            y += 90;
+        }
+        End();
+    }
+
+    void BuildScrapbook(EvidencePage[] pages, int index, Texture2D spread)
     {
         Begin(900, new Color32(244, 240, 229, 255), font, 56);
         var page = pages[index];
@@ -96,9 +126,18 @@ public partial class DocumentViewer
         }
         y = Mathf.Max(y, 460);
         int count = pages.Length;
-        PageArrow(pad, y, "‹", () => BuildScrapbook(pages, (index + count - 1) % count));
-        PageArrow(width - pad - 90, y, "›", () => BuildScrapbook(pages, (index + 1) % count));
-        MakeText(paperRt, $"{index + 1} / {count}", width / 2 - 75, y, 150, 90, 30,
+        PageArrow(pad, y, "‹", () =>
+        {
+            if (index == 0 && spread != null) BuildScrapbookSpread(spread, pages);
+            else BuildScrapbook(pages, (index + count - 1) % count, spread);
+        });
+        PageArrow(width - pad - 90, y, "›", () =>
+        {
+            if (index == count - 1 && spread != null) BuildScrapbookSpread(spread, pages);
+            else BuildScrapbook(pages, (index + 1) % count, spread);
+        });
+        int coverPages = spread == null ? 0 : 1;
+        MakeText(paperRt, $"{index + 1 + coverPages} / {count + coverPages}", width / 2 - 75, y, 150, 90, 30,
                  Ink, TextAnchor.MiddleCenter, false, false, font);
         y += 90;
         End();

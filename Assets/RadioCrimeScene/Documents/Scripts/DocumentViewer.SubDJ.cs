@@ -157,6 +157,7 @@ public partial class DocumentViewer
                 cameraPhotoAudio.spatialBlend = 0f;
                 cameraPhotoAudio.clip = clip;
                 cameraPhotoAudio.volume = 0.45f;
+                TeamGameSoundSettings.Register(cameraPhotoAudio);
             }
             cameraPhotoAudio.Play();
         });

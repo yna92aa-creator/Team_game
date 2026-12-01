@@ -64,14 +64,19 @@ public class DrawerAutoSetup : MonoBehaviour
     void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
     void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
     void Start() => SetupAll();
-    void OnSceneLoaded(Scene s, LoadSceneMode m) { ApplyNameAliases(); SetupAll(); }
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.path != FirstPersonDetective.RadioScenePath) return;
+        ApplyNameAliases();
+        SetupAll();
+    }
 
     static void ApplyNameAliases()
     {
         for (int i = 0; i < SceneManager.sceneCount; i++)
         {
             var scene = SceneManager.GetSceneAt(i);
-            if (!scene.isLoaded || scene.path == OpeningSequence.TeamGameScenePath) continue;
+            if (!scene.isLoaded || scene.path != FirstPersonDetective.RadioScenePath) continue;
             foreach (var root in scene.GetRootGameObjects())
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
@@ -86,11 +91,13 @@ public class DrawerAutoSetup : MonoBehaviour
 
     static void SetupAll()
     {
+        if (!SceneManager.GetSceneByPath(FirstPersonDetective.RadioScenePath).isLoaded) return;
+
         var all = new List<Transform>();
         for (int i = 0; i < SceneManager.sceneCount; i++)
         {
             var scene = SceneManager.GetSceneAt(i);
-            if (!scene.isLoaded || scene.path == OpeningSequence.TeamGameScenePath) continue;
+            if (!scene.isLoaded || scene.path != FirstPersonDetective.RadioScenePath) continue;
             foreach (var root in scene.GetRootGameObjects())
                 all.AddRange(root.GetComponentsInChildren<Transform>(true));
         }
@@ -130,6 +137,8 @@ public class DrawerAutoSetup : MonoBehaviour
                 DocumentClickTarget.PlaceWriterResignation(writerDrawer, bounds, FindDrawerFloor(t, bounds));
         }
 
+        PlaceStudioScrapbook(byName);
+
         if (openables.Count == 0)
         {
             Debug.Log("[DrawerAutoSetup] 씬에서 열 수 있는 것을 찾지 못했습니다. 방 모델이 씬에 배치되어 있는지 확인하세요.");
@@ -141,6 +150,29 @@ public class DrawerAutoSetup : MonoBehaviour
         sb.AppendLine($"[DrawerAutoSetup] 열 수 있는 것 {openables.Count}개를 설정했습니다:");
         foreach (var o in openables) sb.AppendLine($"  - {o.name} ({o.KindName})");
         Debug.Log(sb.ToString());
+    }
+
+    static void PlaceStudioScrapbook(Dictionary<string, Transform> byName)
+    {
+        const string cabinetName = "창 뒤쪽 협탁";
+        if (!byName.TryGetValue("Studio_Scrapbook", out var book) ||
+            !byName.TryGetValue(cabinetName, out var cabinet) ||
+            !byName.TryGetValue(cabinetName + " 문", out var door) ||
+            book.gameObject.scene != cabinet.gameObject.scene ||
+            !door.TryGetComponent<DoorToggle>(out var toggle) ||
+            book.TryGetComponent<ClickableWhenOpen>(out _) ||
+            !TryGetBounds(cabinet, out var cabinetBounds) ||
+            !TryGetBounds(door, out var doorBounds) ||
+            !TryGetBounds(book, out var bookBounds))
+            return;
+
+        Vector3 front = SnapToAxis(doorBounds.center - cabinetBounds.center);
+        Vector3 position = cabinetBounds.center + front * 0.045f;
+        // Model shelf top is 0.469 m above the bottom of the 0.92 m cabinet.
+        float shelfTop = cabinetBounds.min.y + cabinetBounds.size.y * (0.469f / 0.92f);
+        position.y = shelfTop + (book.position.y - bookBounds.min.y) + 0.001f;
+        book.position = position;
+        book.gameObject.AddComponent<ClickableWhenOpen>().Bind(toggle);
     }
 
     // 합쳐진 메시의 일부(예: 서랍 속 휴대폰)만 앞쪽으로 옮긴다. 원본 메시는 건드리지 않고 복제본을 수정한다.
@@ -522,6 +554,7 @@ public class DrawerAutoSetup : MonoBehaviour
     // 아래는 1인칭 플레이어가 없을 때만 쓰는 "마우스 커서 위치 클릭" 방식.
     void Update()
     {
+        if (SceneManager.GetActiveScene().path != FirstPersonDetective.RadioScenePath) return;
         if (FirstPersonDetective.Instance != null) return;
 
         var mouse = Mouse.current;

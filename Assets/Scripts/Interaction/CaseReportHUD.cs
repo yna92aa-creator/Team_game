@@ -97,6 +97,8 @@ public partial class CaseReportHUD : MonoBehaviour
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
         folders = new DeductionEntryUI(transform, ToggleDeduction, Open, OpenCaseBriefings, icon);
         activeHud = this;
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+            gameObject.AddComponent<TeamGameSoundSettings>().Build(root.transform);
     }
 
     [SerializeField] Texture2D recording;
@@ -111,6 +113,11 @@ public partial class CaseReportHUD : MonoBehaviour
         if (folders == null || !viewer || !deduction) return;
 
         var keyboard = UnityEngine.InputSystem.Keyboard.current;
+        if (TeamGameSoundSettings.IsOpen)
+        {
+            if (keyboard?.escapeKey.wasPressedThisFrame == true) TeamGameSoundSettings.Close();
+            return;
+        }
         if (keyboard?.escapeKey.wasPressedThisFrame == true)
         {
             if (recordingView != null && recordingView.activeSelf) CloseRecording();

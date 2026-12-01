@@ -10,6 +10,14 @@ using Object = UnityEngine.Object;
 
 sealed partial class DeductionSubmissionUI : IDisposable
 {
+    internal sealed class Draft
+    {
+        public string SuspectId;
+        public readonly string[] Answers;
+
+        public Draft(int answerCount) => Answers = new string[answerCount];
+    }
+
     static TMP_FontAsset koreanFont;
     internal static TMP_FontAsset KoreanFont => koreanFont != null
         ? koreanFont
@@ -51,13 +59,14 @@ sealed partial class DeductionSubmissionUI : IDisposable
     static readonly Color SelectionRim = new Color32(189, 123, 98, 255);
     static readonly Color SubmitFill = new Color32(83, 97, 88, 255);
     static readonly Color SubmitRim = new Color32(141, 159, 145, 255);
-    string suspectId;
+    readonly Draft draft;
     GameObject ownedEventSystem;
 
     public DeductionSubmissionUI(Transform owner, Suspect[] options,
-        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation,
+        Action<PlayerAnswer> onSubmit, Action onResumeInvestigation, Draft draft,
         DeductionQuiz quizData = null, Action<string, string[]> onQuizSubmit = null)
     {
+        this.draft = draft;
         font = InterfaceFont;
         root = new GameObject("Deduction Canvas", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -114,25 +123,29 @@ sealed partial class DeductionSubmissionUI : IDisposable
             {
                 if (!value)
                 {
-                    if (suspectId == suspect.id)
+                    if (draft.SuspectId == suspect.id)
                     {
-                        suspectId = null;
+                        draft.SuspectId = null;
                         selection.text = "범인 지목";
                     }
                     return;
                 }
                 suspects.allowSwitchOff = false;
-                suspectId = suspect.id;
+                draft.SuspectId = suspect.id;
                 selection.text = "범인 지목 · " + suspect.name;
             });
+            if (draft.SuspectId == suspect.id) toggle.isOn = true;
         }
         motive = Input("범행 동기", .595f, .775f);
         evidence = Input("핵심 증거와 그 의미", .385f, .565f);
         timeline = Input("사건의 전말 및 인과관계", .175f, .355f);
+        BindDraftInput(motive, 0);
+        BindDraftInput(evidence, 1);
+        BindDraftInput(timeline, 2);
         status = Label(form, "", .024f, .019f, .69f, .139f, 17);
         status.color = Muted;
         submit = MakeButton(form, "탐정에게 제출하기", .72f, .025f, .985f, .132f, () =>
-            onSubmit(new PlayerAnswer { suspectId = suspectId, motive = motive.text, evidence = evidence.text, timeline = timeline.text }),
+            onSubmit(new PlayerAnswer { suspectId = draft.SuspectId, motive = motive.text, evidence = evidence.text, timeline = timeline.text }),
             primary: true);
         resultPage = FramedBox("Result", sheet, .039f, .05f, .961f, .857f, Panel, Rim);
         result = new DeductionResultUI(this, resultPage);
@@ -150,6 +163,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
             foreach (TMP_Text label in root.GetComponentsInChildren<TMP_Text>(true))
                 if (!label.font)
                     label.font = korean;
+        CloseHintChat();
         root.SetActive(true);
         form.gameObject.SetActive(true);
         resultPage.gameObject.SetActive(false);
@@ -266,6 +280,13 @@ sealed partial class DeductionSubmissionUI : IDisposable
 
     public void Hide() => root.SetActive(false);
 
+    void BindDraftInput(TMP_InputField input, int index)
+    {
+        input.restoreOriginalTextOnEscape = false;
+        input.SetTextWithoutNotify(draft.Answers[index] ?? string.Empty);
+        input.onValueChanged.AddListener(text => draft.Answers[index] = text);
+    }
+
     public void Dispose()
     {
         if (reportPhoto && reportPhoto.texture) Object.Destroy(reportPhoto.texture);
@@ -280,6 +301,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
     public void SetBusy(bool busy)
     {
         submit.interactable = !busy;
+        if (quizHintButton != null) quizHintButton.interactable = !busy;
         if (quizInputs != null)
             foreach (var input in quizInputs) input.interactable = !busy;
         else

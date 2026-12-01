@@ -43,7 +43,7 @@ public class DrawerToggle : Openable
 
         var clip = Resources.Load<AudioClip>("DrawerOpen");
         if (clip != null)
-            AudioSource.PlayClipAtPoint(clip, transform.position);
+            AudioSource.PlayClipAtPoint(clip, transform.position, TeamGameSoundSettings.EffectsGain);
     }
 
     void Update()

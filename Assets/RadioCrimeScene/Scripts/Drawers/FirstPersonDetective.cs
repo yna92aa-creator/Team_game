@@ -21,9 +21,9 @@ public class FirstPersonDetective : MonoBehaviour
     public static FirstPersonDetective Instance { get; private set; }
 
     internal const string RadioScenePath = "Assets/RadioCrimeScene/Scenes/RadioCrimeScene.unity";
-    static readonly Vector3 RadioEntryPosition = new(16.1277f, .02f, -22.10989f);
-    const float RadioEntryYaw = 140.5088f;
-    const float RadioEntryPitch = 11.30001f;
+    static readonly Vector3 RadioEntryPosition = new(29.53f, .02f, -23.97f);
+    const float RadioEntryYaw = 123.7f;
+    const float RadioEntryPitch = 6.8f;
     const float RadioEntryFieldOfView = 60f;
     const float DeadManPhoneReach = 1.3f;
 
@@ -147,6 +147,8 @@ public class FirstPersonDetective : MonoBehaviour
         }
         SetCursorLocked(true);
         _deductionEntry = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseBriefings);
+        if (radioEntry)
+            TeamGameSoundSettings.BuildForEpisode(this, () => CanOpenDeduction && !IsDeductionOpen);
 
         Debug.Log($"[Detective] 1인칭 시작 — 콜라이더 {colliders}개 추가, 시작 위치 {transform.position:F2}. " +
                   "WASD 이동 / Shift 달리기 / 마우스 둘러보기 / 왼쪽 클릭 서랍 열기 / Esc 커서 표시");
@@ -156,7 +158,7 @@ public class FirstPersonDetective : MonoBehaviour
 
     void PlayRadioCaseAmbience()
     {
-        var music = CreateCaseAudio("RadioCaseMusic", .22f, true);
+        var music = CreateCaseAudio(gameObject, "RadioCaseMusic", .22f, true, music: true);
         // Keep the rain about 10 dB below the music in source gain.
         var rain = CreateCaseAudio("RadioCaseRain", .07f, true);
         if (music)
@@ -180,7 +182,7 @@ public class FirstPersonDetective : MonoBehaviour
     AudioSource CreateCaseAudio(string resource, float volume, bool loop) =>
         CreateCaseAudio(gameObject, resource, volume, loop);
 
-    internal static AudioSource CreateCaseAudio(GameObject owner, string resource, float volume, bool loop)
+    internal static AudioSource CreateCaseAudio(GameObject owner, string resource, float volume, bool loop, bool music = false)
     {
         var clip = Resources.Load<AudioClip>(resource);
         if (!clip)
@@ -192,6 +194,7 @@ public class FirstPersonDetective : MonoBehaviour
         source.loop = loop;
         source.volume = volume;
         source.clip = clip;
+        TeamGameSoundSettings.Register(source, music);
         return source;
     }
 
@@ -472,6 +475,7 @@ public class FirstPersonDetective : MonoBehaviour
     void Update()
     {
         _walkingThisFrame = false;
+        if (TeamGameSoundSettings.IsOpen) return;
         if (IsDeductionOpen && Keyboard.current?.f8Key.wasPressedThisFrame == true)
             _deduction.ShowDeduction();
         if (IsDeductionOpen) return;
@@ -506,7 +510,8 @@ public class FirstPersonDetective : MonoBehaviour
         bool locked = Cursor.lockState == CursorLockMode.Locked;
         bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame && !justClosed;
 
-        if (!locked && clicked && _deductionEntry?.Contains(mouse.position.ReadValue()) == true) return;
+        if (!locked && clicked && (_deductionEntry?.Contains(mouse.position.ReadValue()) == true ||
+            TeamGameSoundSettings.Contains(mouse.position.ReadValue()))) return;
 
         if (!AnyOpen && !justClosed)
         {
@@ -738,6 +743,7 @@ public class FirstPersonDetective : MonoBehaviour
         var pc = c.GetComponentInParent<PCClickTarget>();
         if (pc != null) return pc.CanPlugUsb ? "USB 꽂기" : "모니터 보기";
         var photo = c.GetComponentInParent<PhotoZoom>();
+        if (photo != null && photo.IsOnAirSign) return "방송 표시등 살펴보기";
         if (photo != null) return photo.IsWetHandkerchief ? "젖은 손수건 살펴보기" : "사진 보기";
         if (c.GetComponentInParent<RFIDUsbTarget>() != null) return "USB 챙기기";
         var o = c.GetComponentInParent<Openable>();
@@ -775,7 +781,7 @@ public class FirstPersonDetective : MonoBehaviour
         if (camera == null) return;
 
         var clip = Resources.Load<AudioClip>(resource);
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, camera.transform.position);
+        if (clip != null) AudioSource.PlayClipAtPoint(clip, camera.transform.position, TeamGameSoundSettings.EffectsGain);
     }
 
     void Interact(Ray ray, string how)
@@ -863,19 +869,12 @@ public class FirstPersonDetective : MonoBehaviour
         if (Cursor.lockState == CursorLockMode.Locked || MobileTouchControls.Active)
         {
             bool onDrawer = _aimLabel != null;
-            float size = onDrawer ? 8f : 5f;
-            var rect = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
-
-            // 어떤 배경에서도 보이도록 검은 테두리 + 점
-            GUI.color = new Color(0f, 0f, 0f, 0.6f);
-            GUI.DrawTexture(new Rect(rect.x - 1, rect.y - 1, size + 2, size + 2), Texture2D.whiteTexture);
-            GUI.color = onDrawer ? new Color(1f, 0.85f, 0.2f) : Color.white;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            var rect = DrawInteractionReticle(onDrawer);
 
             // 조준점 아래 안내 (PC 에서만: 터치는 조준점이 아니라 탭한 자리를 조사하므로 생략)
             // 단, 출입문 안내는 어디를 탭해도 되므로 터치에서도 보여 준다
-            if (onDrawer && (!MobileTouchControls.Active || _aimAtRoomDoor)) DrawAimLabel(rect);
+            if (onDrawer && (!MobileTouchControls.Active || _aimAtRoomDoor))
+                DrawInteractionLabel(rect, $"{_aimLabel}  [{(MobileTouchControls.Active ? "탭" : "클릭")}]", ref _aimStyle);
         }
         else
         {
@@ -884,17 +883,39 @@ public class FirstPersonDetective : MonoBehaviour
         }
     }
 
-    void DrawAimLabel(Rect crosshair)
+    internal static Rect DrawInteractionReticle(bool canInteract)
     {
-        _aimStyle ??= new GUIStyle(GUI.skin.label) { font = GameFonts.Korean, alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
-        _aimStyle.fontSize = Mathf.Max(14, Screen.height / 48);
-        var area = new Rect(0, crosshair.yMax + _aimStyle.fontSize * 0.9f, Screen.width, _aimStyle.fontSize * 2f);
-        string text = $"{_aimLabel}  [{(MobileTouchControls.Active ? "탭" : "클릭")}]";
+        float size = canInteract ? 8f : 5f;
+        var rect = new Rect((Screen.width - size) * .5f, (Screen.height - size) * .5f, size, size);
+        Color previousColor = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, .6f);
+        GUI.DrawTexture(new Rect(rect.x - 1, rect.y - 1, size + 2, size + 2), Texture2D.whiteTexture);
+        GUI.color = canInteract ? new Color(1f, .85f, .2f) : Color.white;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = previousColor;
+        return rect;
+    }
+
+    internal static void DrawInvestigationLabel(Camera camera, Vector3 position, ref GUIStyle style)
+    {
+        Vector3 screen = camera.WorldToScreenPoint(position);
+        if (screen.z <= 0f) return;
+
+        DrawInteractionLabel(new Rect(screen.x, Screen.height - screen.y, 0f, 0f), "조사[클릭]", ref style, centered: true);
+    }
+
+    internal static void DrawInteractionLabel(Rect anchor, string text, ref GUIStyle style, bool centered = false)
+    {
+        style ??= new GUIStyle(GUI.skin.label) { font = GameFonts.Korean, fontStyle = FontStyle.Bold };
+        style.fontSize = Mathf.Max(14, Screen.height / 48);
+        style.alignment = centered ? TextAnchor.MiddleCenter : TextAnchor.UpperCenter;
+        float top = centered ? anchor.center.y - style.fontSize : anchor.yMax + style.fontSize * .9f;
+        var area = new Rect(anchor.center.x - Screen.width * .5f, top, Screen.width, style.fontSize * 2f);
         // 밝은 벽 앞에서도 읽히도록 그림자 먼저
-        _aimStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
-        GUI.Label(new Rect(area.x + 1.5f, area.y + 1.5f, area.width, area.height), text, _aimStyle);
-        _aimStyle.normal.textColor = new Color(1f, 0.92f, 0.6f);
-        GUI.Label(area, text, _aimStyle);
+        style.normal.textColor = new Color(0f, 0f, 0f, .8f);
+        GUI.Label(new Rect(area.x + 1.5f, area.y + 1.5f, area.width, area.height), text, style);
+        style.normal.textColor = new Color(1f, .92f, .6f);
+        GUI.Label(area, text, style);
     }
 
     void DrawRoomPrompt()

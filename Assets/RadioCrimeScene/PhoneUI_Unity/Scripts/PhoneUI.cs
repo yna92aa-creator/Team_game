@@ -135,6 +135,7 @@ public class PhoneUI : MonoBehaviour
         uiAudio = gameObject.AddComponent<AudioSource>();
         uiAudio.playOnAwake = false;
         uiAudio.spatialBlend = 0f;
+        TeamGameSoundSettings.Register(uiAudio);
     }
 
     // worldPoint: 방 안 휴대폰의 위치. 그 자리에서 화면 가운데로 커지며 열린다.
