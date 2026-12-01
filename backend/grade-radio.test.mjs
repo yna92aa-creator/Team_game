@@ -170,6 +170,7 @@ test('live Gemini grades Q3 by the gap in the suspect’s timeline', {
     for (const [answer, correct] of [
         ['편의점에서 계산하고 작가실로 복귀하기까지 명진의 위치가 확인되지 않는다. 그 사이 도윤이 해당 층에 들어와 명진과 마주칠 수 있었다.', true],
         ['도윤이 돌아왔을 때 명진의 행적이 비어 있었다.', true],
+        ['명진의 알리바이 공백과 겹친다.', true],
         ['편집 전 인터뷰 음원을 가지러 왔다.', false],
         ['도윤이 20:44에 다시 들어왔다.', false],
         ['도윤이 다시 들어온 때가 명진의 행적 공백과 겹치므로 출입 기록만으로 그 시각에 도윤이 사망했다는 사실이 확정된다.', false],
@@ -179,18 +180,20 @@ test('live Gemini grades Q3 by the gap in the suspect’s timeline', {
     }
 });
 
-test('live Gemini grades Q4 and Q5 evidence, paraphrases and reversed relations', {
+test('live Gemini accepts concise radio answers and rejects contradictions', {
     skip: process.env.LIVE_GEMINI !== '1',
 }, async () => {
-    for (const [broadcastAnswer, messageAnswer, correct] of [
+    for (const [broadcastAnswer, messageAnswer, broadcastCorrect, messageCorrect] of [
         ['밖에 물방울이 떨어진다는 제보 직후 진행자는 하늘이 쾌청하다고 했다. 그 목소리는 그 전에 따 둔 것이다.',
-            '보낸 이의 번호를 맞춰 보니 대본을 쓰는 사람들이 돌려 쓰는 단말의 것이었다. 진행자가 이야기한 뒤에야 그 질문이 도착했다.', true],
+            '보낸 이의 번호를 맞춰 보니 대본을 쓰는 사람들이 돌려 쓰는 단말의 것이었다. 진행자가 이야기한 뒤에야 그 질문이 도착했다.', true, true],
         ['녹음 방송이었다.',
-            '테스트폰에서 전화했을 때 뜬 번호가 문자 발신번호와 같았다. 멘트가 문자보다 먼저 나갔으니 실시간 답변일 수 없다. 사실 문자가 먼저 왔다.', false],
+            '테스트폰에서 전화했을 때 뜬 번호가 문자 발신번호와 같았다. 멘트가 문자보다 먼저 나갔으니 실시간 답변일 수 없다. 사실 문자가 먼저 왔다.', true, false],
         ['송출 기록을 봤다.',
-            '발신번호가 작가실 공용 전화기와 일치했지만 문자가 도착한 다음에 멘트가 나갔다.', false],
+            '발신번호가 작가실 공용 전화기와 일치했지만 문자가 도착한 다음에 멘트가 나갔다.', false, false],
+        ['생방송이었다.', '작가실 공용 전화기에서 보낸 문자였다.', false, true],
     ]) {
         const { verdicts } = await gradeRadioQuiz(submission([4, messageAnswer], [5, broadcastAnswer]));
-        assert.deepEqual(verdicts.sort((a, b) => a.id - b.id), [{ id: 4, correct }, { id: 5, correct }]);
+        assert.deepEqual(verdicts.sort((a, b) => a.id - b.id),
+            [{ id: 4, correct: messageCorrect }, { id: 5, correct: broadcastCorrect }]);
     }
 });
