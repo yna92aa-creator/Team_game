@@ -64,6 +64,7 @@ public sealed class DeductionManager : MonoBehaviour
                 menuClickSource.playOnAwake = false;
                 menuClickSource.clip = menuClick;
                 menuClickSource.volume = OpeningSequence.MenuClickVolume;
+                TeamGameSoundSettings.Register(menuClickSource);
             }
         }
         ui.SetMockMode(mockSession && quiz == null);

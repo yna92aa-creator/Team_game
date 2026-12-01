@@ -35,6 +35,7 @@ public class SlidingDrawer : MonoBehaviour, IInteractable
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
             audioSource.spatialBlend = 1f;
+            TeamGameSoundSettings.Register(audioSource);
         }
     }
 

@@ -23,6 +23,7 @@ sealed class DeductionEntryUI
         clickSource = owner.gameObject.AddComponent<AudioSource>();
         clickSource.playOnAwake = false;
         clickSource.spatialBlend = 0f;
+        TeamGameSoundSettings.Register(clickSource);
         root = new GameObject("Deduction HUD", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
         root.transform.SetParent(owner, false);

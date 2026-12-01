@@ -40,6 +40,7 @@ public class DoorToggle : Openable
             _passageAudio.spatialBlend = 0f;
             _passageAudio.clip = clip;
             _passageAudio.volume = 0.65f;
+            TeamGameSoundSettings.Register(_passageAudio);
         }
     }
 

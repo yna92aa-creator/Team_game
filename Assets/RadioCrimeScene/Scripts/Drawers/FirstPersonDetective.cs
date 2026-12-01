@@ -147,6 +147,8 @@ public class FirstPersonDetective : MonoBehaviour
         }
         SetCursorLocked(true);
         _deductionEntry = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseBriefings);
+        if (radioEntry)
+            TeamGameSoundSettings.BuildForEpisode(this, () => CanOpenDeduction && !IsDeductionOpen);
 
         Debug.Log($"[Detective] 1인칭 시작 — 콜라이더 {colliders}개 추가, 시작 위치 {transform.position:F2}. " +
                   "WASD 이동 / Shift 달리기 / 마우스 둘러보기 / 왼쪽 클릭 서랍 열기 / Esc 커서 표시");
@@ -156,7 +158,7 @@ public class FirstPersonDetective : MonoBehaviour
 
     void PlayRadioCaseAmbience()
     {
-        var music = CreateCaseAudio("RadioCaseMusic", .22f, true);
+        var music = CreateCaseAudio(gameObject, "RadioCaseMusic", .22f, true, music: true);
         // Keep the rain about 10 dB below the music in source gain.
         var rain = CreateCaseAudio("RadioCaseRain", .07f, true);
         if (music)
@@ -180,7 +182,7 @@ public class FirstPersonDetective : MonoBehaviour
     AudioSource CreateCaseAudio(string resource, float volume, bool loop) =>
         CreateCaseAudio(gameObject, resource, volume, loop);
 
-    internal static AudioSource CreateCaseAudio(GameObject owner, string resource, float volume, bool loop)
+    internal static AudioSource CreateCaseAudio(GameObject owner, string resource, float volume, bool loop, bool music = false)
     {
         var clip = Resources.Load<AudioClip>(resource);
         if (!clip)
@@ -192,6 +194,7 @@ public class FirstPersonDetective : MonoBehaviour
         source.loop = loop;
         source.volume = volume;
         source.clip = clip;
+        TeamGameSoundSettings.Register(source, music);
         return source;
     }
 
@@ -472,6 +475,7 @@ public class FirstPersonDetective : MonoBehaviour
     void Update()
     {
         _walkingThisFrame = false;
+        if (TeamGameSoundSettings.IsOpen) return;
         if (IsDeductionOpen && Keyboard.current?.f8Key.wasPressedThisFrame == true)
             _deduction.ShowDeduction();
         if (IsDeductionOpen) return;
@@ -506,7 +510,8 @@ public class FirstPersonDetective : MonoBehaviour
         bool locked = Cursor.lockState == CursorLockMode.Locked;
         bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame && !justClosed;
 
-        if (!locked && clicked && _deductionEntry?.Contains(mouse.position.ReadValue()) == true) return;
+        if (!locked && clicked && (_deductionEntry?.Contains(mouse.position.ReadValue()) == true ||
+            TeamGameSoundSettings.Contains(mouse.position.ReadValue()))) return;
 
         if (!AnyOpen && !justClosed)
         {
@@ -776,7 +781,7 @@ public class FirstPersonDetective : MonoBehaviour
         if (camera == null) return;
 
         var clip = Resources.Load<AudioClip>(resource);
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, camera.transform.position);
+        if (clip != null) AudioSource.PlayClipAtPoint(clip, camera.transform.position, TeamGameSoundSettings.EffectsGain);
     }
 
     void Interact(Ray ray, string how)

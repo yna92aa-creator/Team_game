@@ -135,6 +135,7 @@ public partial class PhoneUI : MonoBehaviour
             backClip = Resources.Load<AudioClip>("PhoneBackPress");
             uiAudio = gameObject.AddComponent<AudioSource>();
             uiAudio.playOnAwake = false;
+            TeamGameSoundSettings.Register(uiAudio);
         }
         Build();
         canvas.gameObject.SetActive(false);
@@ -582,10 +583,10 @@ public partial class PhoneUI : MonoBehaviour
     {
         bool sms = c.smsStyle;
         listHeading.text = sms ? "메시지" : "채팅";
-        myNumberText.gameObject.SetActive(sms);
+        myNumberText.gameObject.SetActive(false);
         myNumberText.text = "내 번호  " + c.myNumber;
         var viewport = (RectTransform)listScroll.viewport;
-        float top = sms ? 164f : 112f;
+        float top = 112f;
         Place(viewport, 0, top, SW, ((RectTransform)viewport.parent).rect.height - top - 12);
     }
 
@@ -605,11 +606,11 @@ public partial class PhoneUI : MonoBehaviour
             if (last == null) continue;
             string body = (last.text ?? "").Replace('\n', ' ');
             if (conv.group && !last.sent && !string.IsNullOrEmpty(last.sender)) body = last.sender + ": " + body;
-            string preview = body.Length > 24 ? body.Substring(0, 24) + "…" : body;
-            var secondary = new Color32(78, 76, 90, 255);
-            Txt(row.transform, preview, 140, 81, 602, 46, 30, secondary, TextAnchor.MiddleLeft, false);
+            string preview = body.Length > 21 ? body.Substring(0, 21) + "…" : body;
+            var secondary = new Color32(40, 38, 50, 255);
+            Txt(row.transform, preview, 140, 80, 602, 50, 34, secondary, TextAnchor.MiddleLeft, false);
             string when = string.IsNullOrEmpty(last.date) ? last.time : ShortDate(last.date);
-            Txt(row.transform, when, 566, 26, 178, 45, 30, secondary, TextAnchor.MiddleRight, false);
+            Txt(row.transform, when, 546, 24, 198, 49, 33, secondary, TextAnchor.MiddleRight, false);
         }
         listContent.sizeDelta = new Vector2(0, Mathf.Max(150, content.conversations.Count * 174));
         SetPage(listPage);
@@ -882,7 +883,7 @@ public partial class PhoneUI : MonoBehaviour
         var listPanel = NewRect("Panel", listPage.transform);
         Place(listPanel, 0, 92, SW, NavY - 92);
         listHeading = Txt(listPanel.transform, "채팅", 42, 14, 400, 78, 51, Dark, TextAnchor.MiddleLeft, true);
-        myNumberText = Txt(listPanel.transform, "", 48, 92, 600, 36, 27, new Color32(78, 76, 90, 255), TextAnchor.MiddleLeft, false);
+        myNumberText = Txt(listPanel.transform, "", 48, 90, 640, 44, 33, new Color32(40, 38, 50, 255), TextAnchor.MiddleLeft, false);
         myNumberText.gameObject.SetActive(false);
         listScroll = BuildChatScroll(listPanel, 112, out listContent);
 

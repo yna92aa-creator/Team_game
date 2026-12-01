@@ -106,7 +106,7 @@ public class FirstPersonWalker : MonoBehaviour
     {
         walkingThisFrame = false;
         Vector2 lookDelta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
-        if (PortablePhone.PhoneUI.IsOpen) return;
+        if (PortablePhone.PhoneUI.IsOpen || TeamGameSoundSettings.IsOpen) return;
         bool clicked = false;
         bool run = false;
 #if ENABLE_INPUT_SYSTEM
@@ -128,7 +128,7 @@ public class FirstPersonWalker : MonoBehaviour
 
             clicked = !restoring && mouse.leftButton.wasPressedThisFrame;
             Vector2 pointer = mouse.position.ReadValue();
-            if (!captureMouse && clicked && !CaseReportHUD.ContainsFolder(pointer) &&
+            if (!captureMouse && clicked && !CaseReportHUD.ContainsFolder(pointer) && !TeamGameSoundSettings.Contains(pointer) &&
                 IsOverSceneMenu?.Invoke(pointer) != true)
             {
                 captureMouse = true;
@@ -230,6 +230,7 @@ public class FirstPersonWalker : MonoBehaviour
             alignment = TextAnchor.MiddleCenter,
             fontSize = 18
         };
+        if (TeamGameSoundSettings.IsOpen) return;
         if (Cursor.lockState != CursorLockMode.Locked)
         {
             GUI.Label(new Rect(0, Screen.height * 0.5f - 20, Screen.width, 40), "화면을 클릭하면 다시 조작합니다", mouseHint);

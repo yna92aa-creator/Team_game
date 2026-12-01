@@ -33,6 +33,7 @@ public sealed class TeamGameMusic : MonoBehaviour
         source.playOnAwake = false;
         source.spatialBlend = 0f;
         source.volume = Volume;
+        TeamGameSoundSettings.Register(source, music: true);
         source.Play();
     }
 }
