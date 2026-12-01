@@ -1047,7 +1047,7 @@ public sealed class OpeningSequence : MonoBehaviour
             if (i == 3)
                 Cue(start + DoorSwingStart * beatSeconds[i], time, doorClip, onDoor, openingMusicVolume);
             if (i == 7)
-                Cue(start + .24 * beat.seconds + .3, time, paperClip, onPaper);
+                Cue(start + .24 * beat.seconds + .6, time, paperClip, onPaper);
             start += beatSeconds[i];
         }
     }

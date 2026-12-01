@@ -53,7 +53,7 @@ public sealed class DeductionManager : MonoBehaviour
                 menuClickSource.volume = OpeningSequence.MenuClickVolume;
             }
         }
-        ui.SetMockMode(mockSession);
+        ui.SetMockMode(mockSession && quiz == null);
         originalLock = Cursor.lockState;
         originalVisibility = Cursor.visible;
         Cursor.lockState = CursorLockMode.None;
@@ -136,7 +136,7 @@ public sealed class DeductionManager : MonoBehaviour
         StartCoroutine(Grade(answer));
     }
 
-    // 문제형 최종 추리(03 교수 살인사건): 키워드로 바로 채점
+    // 문제형 최종 추리는 키워드로 바로 채점한다.
     void SubmitQuiz(string suspectId, string[] answers)
     {
         if (busy) return;
