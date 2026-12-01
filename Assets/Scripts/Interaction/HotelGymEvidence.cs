@@ -34,7 +34,6 @@ public sealed class HotelGymEvidence : MonoBehaviour
     bool floorShotOpen;
     bool showFloorPrompt;
     bool EvidenceOpen => selected >= 0 || floorShotOpen;
-    Renderer interviewMagazine;
     Renderer lipstick;
     readonly List<Renderer> floorClueProps = new();
     const float ScreenFill = 0.9f;
@@ -43,7 +42,6 @@ public sealed class HotelGymEvidence : MonoBehaviour
     int openedFrame;
     GUIStyle hintStyle;
     GUIStyle floorPromptStyle;
-    static readonly GUIContent FloorPromptLabel = new("가까이 보기  [클릭]");
     DeductionManager deduction;
     DeductionEntryUI caseMenu;
     bool menuPaused;
@@ -90,7 +88,6 @@ public sealed class HotelGymEvidence : MonoBehaviour
                 case "Phone_Actor":
                     ConnectPhone(filter.gameObject, "Actor", "wallpaper_actor", CaptureDrugPhoto);
                     break;
-                case "Magazine_Interview": interviewMagazine = filter.GetComponent<Renderer>(); break;
                 case "Lipstick": lipstick = filter.GetComponent<Renderer>(); break;
                 case "Note":
                 case "Note_Note":
@@ -106,7 +103,6 @@ public sealed class HotelGymEvidence : MonoBehaviour
                 case "Ground_Walk": walkableGround = collider; break;
                 case "MainDoor_1":
                 case "SubDoor_1":
-                case "SubDoor_2":
                 case "StorageDoor":
                     AddDoor(filter.transform);
                     break;
@@ -221,24 +217,13 @@ public sealed class HotelGymEvidence : MonoBehaviour
         Camera playerCamera = Camera.main;
         if (!subject || !playerCamera) return null;
 
-        Renderer companion = objectName == "Cup_Lip" ? interviewMagazine : null;
         bool floorShot = objectName == "Lipstick";
-        bool groupShot = floorShot || companion != null;
         Bounds bounds = floorShot ? FloorClueBounds() : subject.bounds;
-        if (companion) bounds.Encapsulate(companion.bounds);
 
         Vector3 direction = (bounds.center - playerCamera.transform.position).normalized;
         Vector3 cameraUp = playerCamera.transform.up;
         if (direction == Vector3.zero) direction = playerCamera.transform.forward;
-        if (companion)
-        {
-            // Face the table from the cup side so the magazine sits to the left and slightly behind it.
-            Vector3 towardMagazine = Vector3.ProjectOnPlane(companion.bounds.center - subject.bounds.center, Vector3.up).normalized;
-            Vector3 acrossTable = Vector3.Cross(Vector3.up, towardMagazine);
-            direction = (acrossTable + towardMagazine * .25f + Vector3.down * .95f).normalized;
-            cameraUp = Vector3.up;
-        }
-        else if (floorShot)
+        if (floorShot)
         {
             // Frame the evidence from above, with the player's viewing side at the bottom.
             Vector3 acrossFloor = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
@@ -248,7 +233,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
         }
         Quaternion rotation = Quaternion.LookRotation(direction, cameraUp);
         float radius = Mathf.Max(bounds.extents.magnitude, .015f);
-        float distance = groupShot ? radius * 2f :
+        float distance = floorShot ? radius * 2f :
             Mathf.Min(radius * 2f, Vector3.Distance(bounds.center, playerCamera.transform.position));
         var camera = new GameObject("Hotel clue close-up camera").AddComponent<Camera>();
         camera.enabled = false;
@@ -261,9 +246,9 @@ public sealed class HotelGymEvidence : MonoBehaviour
         camera.nearClipPlane = .005f;
         camera.farClipPlane = distance + radius * 4f;
 
-        var destination = new RenderTexture(groupShot ? 1024 : 768, 768, 24) { name = subject.name + " close-up" };
+        var destination = new RenderTexture(floorShot ? 1024 : 768, 768, 24) { name = subject.name + " close-up" };
         camera.aspect = (float)destination.width / destination.height;
-        if (groupShot)
+        if (floorShot)
         {
             Vector3 right = camera.transform.right;
             Vector3 up = camera.transform.up;
@@ -474,10 +459,11 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void DrawFloorPrompt()
     {
-        floorPromptStyle ??= new GUIStyle(GUI.skin.box) { font = font, alignment = TextAnchor.MiddleCenter };
-        floorPromptStyle.fontSize = Mathf.Max(16, Screen.height / 48);
-        Vector2 size = floorPromptStyle.CalcSize(FloorPromptLabel) + new Vector2(16f, 8f);
-        GUI.Box(new Rect((Screen.width - size.x) * .5f, Screen.height * .5f + 42f, size.x, size.y), FloorPromptLabel, floorPromptStyle);
+        if (Cursor.lockState == CursorLockMode.Locked && interactor.GetTargetAtCenter() != null) return;
+
+        Camera camera = Camera.main;
+        if (camera && lipstick)
+            FirstPersonDetective.DrawInvestigationLabel(camera, FloorClueBounds().center, ref floorPromptStyle);
     }
 
     static void DrawSingleImage(Texture image, float scale)
@@ -501,42 +487,36 @@ public sealed class HotelGymEvidence : MonoBehaviour
     static void DrawImageGrid(Clue clue, float scale)
     {
         Texture2D[] images = { clue.image, clue.image2, clue.image3, clue.image4 };
-        float gridWidth = Screen.width * 0.88f;
-        float gridHeight = Screen.height * 0.75f;
         float gap = Mathf.Max(10f, Screen.height * 0.018f);
-        float cellWidth = (gridWidth - gap) * 0.5f;
-        float cellHeight = (gridHeight - gap) * 0.5f;
-        float left = (Screen.width - gridWidth) * 0.5f;
-        float top = (Screen.height - gridHeight) * 0.5f;
+        float gridSize = Mathf.Min(Screen.width * 0.88f, Screen.height * 0.82f);
+        float frameSize = (gridSize - gap) * 0.5f;
+        float border = Mathf.Max(4f, frameSize * 0.025f);
+        float imageSize = frameSize - border * 2f;
+        float left = (Screen.width - gridSize) * 0.5f + border;
+        float top = (Screen.height - gridSize) * 0.5f + border;
 
         for (int i = 0; i < images.Length; i++)
         {
             Texture2D image = images[i];
             if (!image) continue;
             float aspect = image.width / (float)Mathf.Max(1, image.height);
-            float width = cellWidth;
+            float width = Mathf.Min(imageSize, imageSize * aspect);
             float height = width / aspect;
-            if (height > cellHeight)
-            {
-                height = cellHeight;
-                width = height * aspect;
-            }
-
-            float cellX = left + (i % 2) * (cellWidth + gap);
-            float cellY = top + (i / 2) * (cellHeight + gap);
-            var target = new Rect(cellX + (cellWidth - width) * 0.5f,
-                cellY + (cellHeight - height) * 0.5f, width, height);
+            float cellX = left + (i % 2) * (frameSize + gap);
+            float cellY = top + (i / 2) * (frameSize + gap);
+            var target = new Rect(cellX + (imageSize - width) * 0.5f,
+                cellY + (imageSize - height) * 0.5f, width, height);
             var animated = new Rect(
                 Mathf.Lerp(Screen.width * 0.5f, target.x, scale),
                 Mathf.Lerp(Screen.height * 0.5f, target.y, scale),
                 target.width * scale, target.height * scale);
-            DrawFramedImage(image, animated, scale);
+            DrawFramedImage(image, animated, scale, border * scale);
         }
     }
 
-    static void DrawFramedImage(Texture image, Rect rect, float alpha)
+    static void DrawFramedImage(Texture image, Rect rect, float alpha, float? frameBorder = null)
     {
-        float border = Mathf.Max(4f, rect.height * 0.025f);
+        float border = frameBorder ?? Mathf.Max(4f, rect.height * 0.025f);
         GUI.color = new Color(0.95f, 0.94f, 0.9f, alpha);
         GUI.DrawTexture(new Rect(rect.x - border, rect.y - border,
             rect.width + border * 2f, rect.height + border * 2f), Texture2D.whiteTexture);

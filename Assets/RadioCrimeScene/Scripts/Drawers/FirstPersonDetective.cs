@@ -869,19 +869,12 @@ public class FirstPersonDetective : MonoBehaviour
         if (Cursor.lockState == CursorLockMode.Locked || MobileTouchControls.Active)
         {
             bool onDrawer = _aimLabel != null;
-            float size = onDrawer ? 8f : 5f;
-            var rect = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
-
-            // 어떤 배경에서도 보이도록 검은 테두리 + 점
-            GUI.color = new Color(0f, 0f, 0f, 0.6f);
-            GUI.DrawTexture(new Rect(rect.x - 1, rect.y - 1, size + 2, size + 2), Texture2D.whiteTexture);
-            GUI.color = onDrawer ? new Color(1f, 0.85f, 0.2f) : Color.white;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            var rect = DrawInteractionReticle(onDrawer);
 
             // 조준점 아래 안내 (PC 에서만: 터치는 조준점이 아니라 탭한 자리를 조사하므로 생략)
             // 단, 출입문 안내는 어디를 탭해도 되므로 터치에서도 보여 준다
-            if (onDrawer && (!MobileTouchControls.Active || _aimAtRoomDoor)) DrawAimLabel(rect);
+            if (onDrawer && (!MobileTouchControls.Active || _aimAtRoomDoor))
+                DrawInteractionLabel(rect, $"{_aimLabel}  [{(MobileTouchControls.Active ? "탭" : "클릭")}]", ref _aimStyle);
         }
         else
         {
@@ -890,17 +883,39 @@ public class FirstPersonDetective : MonoBehaviour
         }
     }
 
-    void DrawAimLabel(Rect crosshair)
+    internal static Rect DrawInteractionReticle(bool canInteract)
     {
-        _aimStyle ??= new GUIStyle(GUI.skin.label) { font = GameFonts.Korean, alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
-        _aimStyle.fontSize = Mathf.Max(14, Screen.height / 48);
-        var area = new Rect(0, crosshair.yMax + _aimStyle.fontSize * 0.9f, Screen.width, _aimStyle.fontSize * 2f);
-        string text = $"{_aimLabel}  [{(MobileTouchControls.Active ? "탭" : "클릭")}]";
+        float size = canInteract ? 8f : 5f;
+        var rect = new Rect((Screen.width - size) * .5f, (Screen.height - size) * .5f, size, size);
+        Color previousColor = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, .6f);
+        GUI.DrawTexture(new Rect(rect.x - 1, rect.y - 1, size + 2, size + 2), Texture2D.whiteTexture);
+        GUI.color = canInteract ? new Color(1f, .85f, .2f) : Color.white;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = previousColor;
+        return rect;
+    }
+
+    internal static void DrawInvestigationLabel(Camera camera, Vector3 position, ref GUIStyle style)
+    {
+        Vector3 screen = camera.WorldToScreenPoint(position);
+        if (screen.z <= 0f) return;
+
+        DrawInteractionLabel(new Rect(screen.x, Screen.height - screen.y, 0f, 0f), "조사[클릭]", ref style, centered: true);
+    }
+
+    internal static void DrawInteractionLabel(Rect anchor, string text, ref GUIStyle style, bool centered = false)
+    {
+        style ??= new GUIStyle(GUI.skin.label) { font = GameFonts.Korean, fontStyle = FontStyle.Bold };
+        style.fontSize = Mathf.Max(14, Screen.height / 48);
+        style.alignment = centered ? TextAnchor.MiddleCenter : TextAnchor.UpperCenter;
+        float top = centered ? anchor.center.y - style.fontSize : anchor.yMax + style.fontSize * .9f;
+        var area = new Rect(anchor.center.x - Screen.width * .5f, top, Screen.width, style.fontSize * 2f);
         // 밝은 벽 앞에서도 읽히도록 그림자 먼저
-        _aimStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
-        GUI.Label(new Rect(area.x + 1.5f, area.y + 1.5f, area.width, area.height), text, _aimStyle);
-        _aimStyle.normal.textColor = new Color(1f, 0.92f, 0.6f);
-        GUI.Label(area, text, _aimStyle);
+        style.normal.textColor = new Color(0f, 0f, 0f, .8f);
+        GUI.Label(new Rect(area.x + 1.5f, area.y + 1.5f, area.width, area.height), text, style);
+        style.normal.textColor = new Color(1f, .92f, .6f);
+        GUI.Label(area, text, style);
     }
 
     void DrawRoomPrompt()

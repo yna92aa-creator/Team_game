@@ -52,6 +52,8 @@ public class FirstPersonWalker : MonoBehaviour
     bool captureMouse = true;
     bool restoreMouseCapture;
     GUIStyle mouseHint;
+    GUIStyle interactionHint;
+    bool isHotelGym;
     AudioSource walkingAudio;
     bool walkingThisFrame, walkingAudioStarted;
     Collider walkableSurface;
@@ -72,8 +74,8 @@ public class FirstPersonWalker : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
-        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath ||
-            gameObject.scene.path == OpeningSequence.HotelGymScenePath)
+        isHotelGym = gameObject.scene.path == OpeningSequence.HotelGymScenePath;
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath || isHotelGym)
             walkingAudio = FirstPersonDetective.CreateFootstepAudio(gameObject);
         interactor = GetComponent<TapInteractor>();
         if (cameraRoot == null && Camera.main != null) cameraRoot = Camera.main.transform.parent;
@@ -222,7 +224,15 @@ public class FirstPersonWalker : MonoBehaviour
 
     void OnGUI()
     {
-        if (!UsesDesktopMouse || PortablePhone.PhoneUI.IsOpen || CaseReportHUD.IsOpen) return;
+        bool desktop = UsesDesktopMouse;
+        if ((!desktop && !isHotelGym) || PortablePhone.PhoneUI.IsOpen ||
+            CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen) return;
+
+        if (!desktop)
+        {
+            FirstPersonDetective.DrawInteractionReticle(interactor && interactor.GetTargetAtCenter() != null);
+            return;
+        }
 
         mouseHint ??= new GUIStyle(GUI.skin.label)
         {
@@ -230,7 +240,6 @@ public class FirstPersonWalker : MonoBehaviour
             alignment = TextAnchor.MiddleCenter,
             fontSize = 18
         };
-        if (TeamGameSoundSettings.IsOpen) return;
         if (Cursor.lockState != CursorLockMode.Locked)
         {
             GUI.Label(new Rect(0, Screen.height * 0.5f - 20, Screen.width, 40), "화면을 클릭하면 다시 조작합니다", mouseHint);
@@ -239,17 +248,15 @@ public class FirstPersonWalker : MonoBehaviour
 
         var target = interactor ? interactor.GetTargetAtCenter() : null;
         bool canInteract = target != null;
-        float size = canInteract ? 8f : 5f;
-        var center = new Rect((Screen.width - size) * .5f, (Screen.height - size) * .5f, size, size);
-        Color color = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, .6f);
-        GUI.DrawTexture(new Rect(center.x - 1, center.y - 1, size + 2, size + 2), Texture2D.whiteTexture);
-        GUI.color = canInteract ? new Color(1f, .85f, .2f) : Color.white;
-        GUI.DrawTexture(center, Texture2D.whiteTexture);
-        GUI.color = color;
-        if (canInteract)
-            GUI.Label(new Rect(0, center.yMax + 8, Screen.width, 30),
-                target is HotelGymClue ? "가까이 보기  [클릭]" : "조사  [클릭]", mouseHint);
+        var center = FirstPersonDetective.DrawInteractionReticle(canInteract);
+        if (isHotelGym && target is Component item && interactor.ViewCamera is Camera camera && camera)
+        {
+            Vector3 position = item.TryGetComponent<Renderer>(out var renderer) ? renderer.bounds.center
+                : item.TryGetComponent<Collider>(out var collider) ? collider.bounds.center : item.transform.position;
+            FirstPersonDetective.DrawInvestigationLabel(camera, position, ref interactionHint);
+        }
+        else if (canInteract && !isHotelGym)
+            GUI.Label(new Rect(0, center.yMax + 8, Screen.width, 30), "조사  [클릭]", mouseHint);
         GUI.Label(new Rect(0, Screen.height - 40, Screen.width, 30),
             "WASD 이동   Shift 달리기   마우스 시점   Esc 커서 표시", mouseHint);
     }
