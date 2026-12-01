@@ -919,7 +919,8 @@ MonoBehaviour:
   mockMode: 0
   mockScore: 0
   mockOverrides: []
-  endpoint: http://127.0.0.1:8765/grade
+  endpoint: http://127.0.0.1:8766/grade
+  quizEndpoint: http://127.0.0.1:8767/grade
   timeoutSeconds: 45
 --- !u!1 &2118000150
 GameObject:
