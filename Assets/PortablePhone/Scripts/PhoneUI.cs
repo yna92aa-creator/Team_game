@@ -596,20 +596,24 @@ public partial class PhoneUI : MonoBehaviour
 
     static readonly string[] Weekdays = { "일", "월", "화", "수", "목", "금", "토" };
 
+    // 게임 속 달력: 2026년 9월 29일이 일요일이 되도록 실제 달력(화요일)보다 이틀 당긴다.
+    const int GameWeekdayOffset = -2;
+    static string Weekday(System.DateTime d) => Weekdays[((int)d.DayOfWeek + GameWeekdayOffset + 7) % 7];
+
     static bool TryDate(string s, out System.DateTime d) =>
         System.DateTime.TryParseExact(s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                                       System.Globalization.DateTimeStyles.None, out d);
 
     // "2026-10-22" → "2026년 10월 22일 목요일"
     static string LongDate(string s) =>
-        TryDate(s, out var d) ? $"{d.Year}년 {d.Month}월 {d.Day}일 {Weekdays[(int)d.DayOfWeek]}요일" : s;
+        TryDate(s, out var d) ? $"{d.Year}년 {d.Month}월 {d.Day}일 {Weekday(d)}요일" : s;
 
     // "2026-10-22" → "10월 22일"
     static string ShortDate(string s) => TryDate(s, out var d) ? $"{d.Month}월 {d.Day}일" : s;
 
     // "2026-10-22" → "10월 22일 (목)"
     static string DayHeader(string s) =>
-        TryDate(s, out var d) ? $"{d.Month}월 {d.Day}일 ({Weekdays[(int)d.DayOfWeek]})" : s;
+        TryDate(s, out var d) ? $"{d.Month}월 {d.Day}일 ({Weekday(d)})" : s;
 
     void Toast(string message)
     {

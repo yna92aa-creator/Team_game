@@ -54,8 +54,8 @@ Shader "UI/DiaryPen"
             fixed4 frag(Varyings input) : SV_Target
             {
                 fixed4 paper = tex2D(_MainTex, input.uv);
-                // Coordinates follow the original 1364 × 968 illustration from its top left.
-                float2 pixel = float2(input.uv.x, 1 - input.uv.y) * float2(1364, 968);
+                // Coordinates follow the 1424-wide illustration (original 1364 art moved 60 px right); was the original 1364 × 968 illustration from its top left.
+                float2 pixel = float2(input.uv.x, 1 - input.uv.y) * float2(1424, 968);
                 float3 blue = GammaToLinearSpace(float3(0.15, 0.32, 0.62));
                 float3 darkInk = GammaToLinearSpace(float3(0.14, 0.16, 0.25));
                 #ifdef UNITY_COLORSPACE_GAMMA
@@ -63,12 +63,12 @@ Shader "UI/DiaryPen"
                 darkInk = float3(0.14, 0.16, 0.25);
                 #endif
 
-                float2 withinWord = step(float2(546, 267), pixel) * step(pixel, float2(629, 301));
+                float2 withinWord = step(float2(606, 267), pixel) * step(pixel, float2(689, 301));
                 float lightness = max(paper.r, max(paper.g, paper.b));
                 float ink = withinWord.x * withinWord.y * (1 - smoothstep(darkInk.b, 0.53, lightness));
                 paper.rgb += (blue - darkInk) * ink;
 
-                float2 oval = pixel - float2(587, 283);
+                float2 oval = pixel - float2(647, 283);
                 oval.y += oval.x * 0.075;
                 float2 radius = float2(49, 23);
                 float2 ellipse = oval / radius;
@@ -79,7 +79,7 @@ Shader "UI/DiaryPen"
                     ellipseLength / max(length(ellipse / radius), 0.001);
                 float innerPressure = 1.25 + .28 * sin(2 * angle - .4);
                 float ring = stroke(distanceToRing, innerPressure) * step(0.5, ellipseLength);
-                float2 outer = pixel - float2(589, 283.5);
+                float2 outer = pixel - float2(649, 283.5);
                 outer.y += outer.x * 0.135;
                 float2 outerRadius = float2(53, 27);
                 float2 outerEllipse = outer / outerRadius;
@@ -91,9 +91,9 @@ Shader "UI/DiaryPen"
                 float outerPressure = 1.15 + .25 * cos(2 * outerAngle + .7);
                 ring = max(ring, .85 * stroke(outerDistance, outerPressure) * step(.5, outerLength));
 
-                float run = saturate((pixel.x - 132) / 357);
+                float run = saturate((pixel.x - 192) / 357);
                 float underlineY = lerp(305, 303, run) + 2.3 * sin(run * UNITY_PI);
-                float distanceToLine = length(pixel - float2(132 + 357 * run, underlineY));
+                float distanceToLine = length(pixel - float2(192 + 357 * run, underlineY));
                 paper.rgb = lerp(paper.rgb, darkInk, 0.8 * stroke(distanceToLine, 1.35));
                 paper.rgb = lerp(paper.rgb, blue, 0.94 * ring);
                 return paper * input.color;
