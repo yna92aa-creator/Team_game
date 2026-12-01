@@ -112,8 +112,11 @@ public class RoomPassage : MonoBehaviour
     static void ReplaceDoorSign(Transform sign, Renderer floor, string label)
     {
         if (sign == null || !sign.TryGetComponent<MeshFilter>(out var filter) ||
-            filter.sharedMesh == null || !sign.TryGetComponent<MeshRenderer>(out var oldText) ||
-            GameFonts.Korean == null) return;
+            filter.sharedMesh == null || !sign.TryGetComponent<MeshRenderer>(out var oldText)) return;
+
+        Font nameplateFont = Resources.Load<Font>("Fonts/April16Promise");
+        if (nameplateFont == null) nameplateFont = GameFonts.Korean;
+        if (nameplateFont == null) return;
 
         Bounds bounds = filter.sharedMesh.bounds;
         Vector3 center = sign.TransformPoint(bounds.center);
@@ -129,7 +132,7 @@ public class RoomPassage : MonoBehaviour
 
         var text = new GameObject("Korean Door Sign").AddComponent<TextMesh>();
         text.transform.SetPositionAndRotation(center + normal * (Extent(normal) * 0.5f + 0.002f), rotation);
-        text.font = GameFonts.Korean;
+        text.font = nameplateFont;
         text.fontSize = 64;
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
@@ -143,7 +146,7 @@ public class RoomPassage : MonoBehaviour
         {
             float scale = Mathf.Min(Extent(rotation * Vector3.right) / textSize.x,
                 Extent(rotation * Vector3.up) / textSize.y);
-            text.transform.localScale = Vector3.one * scale;
+            text.transform.localScale = Vector3.one * (scale * 0.94f);
         }
         text.transform.SetParent(sign, true);
         oldText.enabled = false;
