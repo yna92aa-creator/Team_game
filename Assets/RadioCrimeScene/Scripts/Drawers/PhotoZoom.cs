@@ -14,7 +14,9 @@ public class PhotoZoom : MonoBehaviour
 {
     static readonly Regex PhotoMaterialName = new Regex(@"^Photo_", RegexOptions.IgnoreCase);
     const string WetHandkerchiefName = "Soheui_WetHandkerchief";
+    const string OnAirSignName = "Studio_OnAirSign";
     internal bool IsWetHandkerchief => gameObject.name == WetHandkerchiefName;
+    internal bool IsOnAirSign => gameObject.name == OnAirSignName;
 
     public static PhotoZoom Current { get; private set; }      // 지금 확대해서 보고 있는 사진 (없으면 null)
     public static bool IsOpen => Current != null;
@@ -69,7 +71,19 @@ public class PhotoZoom : MonoBehaviour
 
     static void SetupScene(Scene scene)
     {
-        foreach (var root in scene.GetRootGameObjects())
+        var roots = scene.GetRootGameObjects();
+        foreach (var root in roots)
+        {
+            if (root.name != OnAirSignName || root.GetComponent<PhotoZoom>()) continue;
+            var closeup = Resources.Load<Texture2D>("OnAirEvidence/Studio_OnAirCloseup");
+            if (!closeup) continue;
+            var collider = root.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, .035f, 0f);
+            collider.size = new Vector3(.45f, .075f, .18f);
+            root.AddComponent<PhotoZoom>().photo = closeup;
+        }
+
+        foreach (var root in roots)
         foreach (var r in root.GetComponentsInChildren<Renderer>(true))
         {
             if (r.GetComponent<PhotoZoom>() != null) continue;
@@ -191,9 +205,10 @@ public class PhotoZoom : MonoBehaviour
     {
         var cam = Camera.main;
         Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-        if (cam != null && _renderer != null)
+        if (cam != null)
         {
-            Vector3 sp = cam.WorldToScreenPoint(_renderer.bounds.center);
+            Vector3 worldCenter = _renderer ? _renderer.bounds.center : transform.position;
+            Vector3 sp = cam.WorldToScreenPoint(worldCenter);
             if (sp.z > 0f) center = new Vector2(sp.x, Screen.height - sp.y);
         }
         return new Rect(center.x - 20f, center.y - 15f, 40f, 30f);

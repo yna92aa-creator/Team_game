@@ -21,9 +21,9 @@ public class FirstPersonDetective : MonoBehaviour
     public static FirstPersonDetective Instance { get; private set; }
 
     internal const string RadioScenePath = "Assets/RadioCrimeScene/Scenes/RadioCrimeScene.unity";
-    static readonly Vector3 RadioEntryPosition = new(16.1277f, .02f, -22.10989f);
-    const float RadioEntryYaw = 140.5088f;
-    const float RadioEntryPitch = 11.30001f;
+    static readonly Vector3 RadioEntryPosition = new(29.53f, .02f, -23.97f);
+    const float RadioEntryYaw = 123.7f;
+    const float RadioEntryPitch = 6.8f;
     const float RadioEntryFieldOfView = 60f;
     const float DeadManPhoneReach = 1.3f;
 
@@ -738,6 +738,7 @@ public class FirstPersonDetective : MonoBehaviour
         var pc = c.GetComponentInParent<PCClickTarget>();
         if (pc != null) return pc.CanPlugUsb ? "USB 꽂기" : "모니터 보기";
         var photo = c.GetComponentInParent<PhotoZoom>();
+        if (photo != null && photo.IsOnAirSign) return "방송 표시등 살펴보기";
         if (photo != null) return photo.IsWetHandkerchief ? "젖은 손수건 살펴보기" : "사진 보기";
         if (c.GetComponentInParent<RFIDUsbTarget>() != null) return "USB 챙기기";
         var o = c.GetComponentInParent<Openable>();

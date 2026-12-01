@@ -35,6 +35,9 @@ public class DeadManPhoneSetup : MonoBehaviour
     void Restart()
     {
         if (routine != null) StopCoroutine(routine);
+        routine = null;
+        Target = null;
+        if (!SceneManager.GetSceneByPath(FirstPersonDetective.RadioScenePath).isLoaded) return;
         routine = StartCoroutine(SetupWhenReady());
     }
 
@@ -64,7 +67,7 @@ public class DeadManPhoneSetup : MonoBehaviour
         for (int i = 0; i < SceneManager.sceneCount; i++)
         {
             var scene = SceneManager.GetSceneAt(i);
-            if (!scene.isLoaded) continue;
+            if (!scene.isLoaded || scene.path != FirstPersonDetective.RadioScenePath) continue;
             foreach (var root in scene.GetRootGameObjects())
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {

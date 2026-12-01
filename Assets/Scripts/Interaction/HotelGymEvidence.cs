@@ -22,6 +22,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     }
 
     [SerializeField] Clue[] clues;
+    [SerializeField] Texture2D floorShotImage;
     [SerializeField] Transform cafe;
     [SerializeField] FirstPersonWalker walker;
     [SerializeField] TapInteractor interactor;
@@ -312,8 +313,11 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void OpenFloorShot()
     {
-        renderedCloseUp = CaptureCloseUp(lipstick, "Lipstick");
-        if (!renderedCloseUp) return;
+        if (!floorShotImage)
+        {
+            renderedCloseUp = CaptureCloseUp(lipstick, "Lipstick");
+            if (!renderedCloseUp) return;
+        }
         floorShotOpen = true;
         BeginViewing();
     }
@@ -455,6 +459,8 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
         if (renderedCloseUp)
             DrawSingleImage(renderedCloseUp, eased);
+        else if (floorShotOpen)
+            DrawSingleImage(floorShotImage, eased);
         else if (clues[selected].image2)
             DrawImageGrid(clues[selected], eased);
         else

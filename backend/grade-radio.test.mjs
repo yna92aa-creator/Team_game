@@ -58,9 +58,27 @@ test('radio Q4 accepts a Gemini partial verdict for a paraphrase', async () => {
     assert.deepEqual(result.verdicts, [verdict]);
 });
 
-test('rejects radio partial credit on another question or together with full credit', async () => {
+test('radio accepts partial credit on multiple written answers in one submission', async () => {
+    const payload = submission(
+        [2, '명진은 협찬사 관련 발언의 삭제를 제안했다. 협찬사와의 관계를 의식한 것 같다.'],
+        [3, '결제와 복귀 사이에는 명진이 어디 있었는지 확인할 수 없다.'],
+        [5, '비가 온다는 문자가 먼저 왔지만 뒤이은 날씨 멘트에는 비 소식이 없었다.'],
+    );
+    const verdicts = [2, 3, 5].map(id => ({ id, correct: false, partial: true }));
+    const result = await gradeRadioQuiz(payload, {
+        apiKey: 'test',
+        fetchGemini: async (_url, request) => {
+            const instructions = JSON.parse(request.body).systemInstruction.parts[0].text;
+            assert.match(instructions, /행적을 전부 확인할 수 없다고 설명/);
+            assert.match(instructions, /사전 녹음이라는 결론에 이르지 못해도 부분점수/);
+            return verdictResponse(...verdicts);
+        },
+    });
+    assert.deepEqual(result, { verdicts });
+});
+
+test('rejects radio partial credit combined with full credit or given as a string', async () => {
     for (const verdict of [
-        { id: 5, correct: false, partial: true },
         { id: 4, correct: true, partial: true },
         { id: 4, correct: false, partial: 'true' },
     ]) {
