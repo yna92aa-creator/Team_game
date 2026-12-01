@@ -163,11 +163,10 @@ sealed partial class DeductionSubmissionUI
         SetStatus("");
     }
 
-    public IEnumerator ShowQuizResult(bool culpritCorrect, bool[] answersCorrect)
+    public IEnumerator ShowQuizResult(bool culpritCorrect, bool[] answersCorrect, bool passed)
     {
         int total = answersCorrect.Length + 1, score = culpritCorrect ? 1 : 0;
         foreach (bool ok in answersCorrect) if (ok) score++;
-        bool passed = score == total;
         quizVerdict.text = passed ? "사건 종결" : "추가 수사가 필요하다";
         quizVerdict.color = passed ? (Color)new Color32(180, 198, 166, 255) : Accent;
         quizRetry.gameObject.SetActive(!passed);

@@ -13,6 +13,8 @@ public class HingedDoor : MonoBehaviour, IInteractable
 
     public bool IsOpen { get; private set; }
 
+    internal void ReverseOpeningDirection() => openAngle = -openAngle;
+
     void Awake()
     {
         closedRotation = transform.localRotation;

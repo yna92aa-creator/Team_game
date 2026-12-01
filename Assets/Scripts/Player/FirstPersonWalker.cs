@@ -236,7 +236,8 @@ public class FirstPersonWalker : MonoBehaviour
             return;
         }
 
-        bool canInteract = interactor && interactor.HasTargetAtCenter();
+        var target = interactor ? interactor.GetTargetAtCenter() : null;
+        bool canInteract = target != null;
         float size = canInteract ? 8f : 5f;
         var center = new Rect((Screen.width - size) * .5f, (Screen.height - size) * .5f, size, size);
         Color color = GUI.color;
@@ -246,7 +247,8 @@ public class FirstPersonWalker : MonoBehaviour
         GUI.DrawTexture(center, Texture2D.whiteTexture);
         GUI.color = color;
         if (canInteract)
-            GUI.Label(new Rect(0, center.yMax + 8, Screen.width, 30), "조사  [클릭]", mouseHint);
+            GUI.Label(new Rect(0, center.yMax + 8, Screen.width, 30),
+                target is HotelGymClue ? "가까이 보기  [클릭]" : "조사  [클릭]", mouseHint);
         GUI.Label(new Rect(0, Screen.height - 40, Screen.width, 30),
             "WASD 이동   Shift 달리기   마우스 시점   Esc 커서 표시", mouseHint);
     }

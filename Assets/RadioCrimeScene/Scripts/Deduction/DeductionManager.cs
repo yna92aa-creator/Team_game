@@ -136,13 +136,20 @@ public sealed class DeductionManager : MonoBehaviour
         StartCoroutine(Grade(answer));
     }
 
-    // 문제형 최종 추리는 키워드로 바로 채점한다.
     void SubmitQuiz(string suspectId, string[] answers)
     {
         if (busy) return;
-        if (!int.TryParse(suspectId, out int suspect))
+        if (!int.TryParse(suspectId, out int suspect) || suspect < 0 || suspect >= quiz.Suspects.Length)
         {
             ui.SetStatus("범인을 한 명 지목해 주세요.");
+            return;
+        }
+        bool culpritCorrect = suspect == quiz.CulpritIndex;
+        if (quiz.UsesRadioGrading)
+        {
+            busy = true;
+            ui.SetBusy(true);
+            StartCoroutine(GradeRadioQuiz(culpritCorrect, answers));
             return;
         }
         if (answers.Any(string.IsNullOrWhiteSpace))
@@ -153,7 +160,47 @@ public sealed class DeductionManager : MonoBehaviour
         var correct = new bool[answers.Length];
         for (int i = 0; i < answers.Length; i++) correct[i] = quiz.IsCorrect(i, answers[i]);
         StopAllCoroutines();
-        StartCoroutine(ui.ShowQuizResult(suspect == quiz.CulpritIndex, correct));
+        StartCoroutine(ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct)));
+    }
+
+    IEnumerator GradeRadioQuiz(bool culpritCorrect, string[] answers)
+    {
+        UnityWebRequestAsyncOperation operation = null;
+        string error = "채점에 실패했습니다. 다시 제출하세요.";
+        try
+        {
+            pending = AICausalEvaluator.CreateRadioQuiz(endpoint, answers, timeoutSeconds);
+            operation = pending.SendWebRequest();
+        }
+        catch (Exception)
+        {
+            error = "채점 서버 주소와 Unity의 HTTP 연결 설정을 확인한 뒤 다시 제출하세요.";
+        }
+
+        bool[] correct = null;
+        if (operation != null)
+        {
+            yield return operation;
+            if (pending.result == UnityWebRequest.Result.Success)
+            {
+                try { correct = AICausalEvaluator.ParseRadioQuiz(pending.downloadHandler.text); }
+                catch (Newtonsoft.Json.JsonException) { }
+            }
+            else error = AICausalEvaluator.ErrorMessage(pending);
+        }
+        pending?.Dispose();
+        pending = null;
+        busy = false;
+        ui.SetBusy(false);
+        if (correct == null)
+        {
+            ui.SetStatus(error);
+            yield break;
+        }
+
+        for (int i = 0; i < answers.Length; i++)
+            if (string.IsNullOrWhiteSpace(answers[i])) correct[i] = false;
+        yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct));
     }
 
     IEnumerator Grade(PlayerAnswer answer)

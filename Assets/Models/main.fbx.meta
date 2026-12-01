@@ -3,7 +3,12 @@ guid: 64ef9f25cd0036b4f90c38c41445b33c
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CoffeeStain
+    second: {fileID: 2100000, guid: bb479360a6e74231924f72080708bf42, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

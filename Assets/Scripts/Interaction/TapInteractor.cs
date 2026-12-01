@@ -44,7 +44,7 @@ public class TapInteractor : MonoBehaviour
         FindTarget(cam.ScreenPointToRay(screenPos))?.Interact();
     }
 
-    internal bool HasTargetAtCenter() => isActiveAndEnabled && TargetAtCenter() != null;
+    internal IInteractable GetTargetAtCenter() => isActiveAndEnabled ? TargetAtCenter() : null;
 
     internal void InteractAtCenter()
     {

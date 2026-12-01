@@ -11,5 +11,5 @@ public sealed class HotelGymClue : MonoBehaviour, IInteractable
         index = clueIndex;
     }
 
-    public void Interact() => evidence.Open(index);
+    public void Interact() => evidence.Open(index, GetComponent<Renderer>());
 }

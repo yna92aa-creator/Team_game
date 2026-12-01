@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -26,6 +28,8 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     Font font;
     int selected = -1;
+    RenderTexture renderedCloseUp;
+    Renderer interviewMagazine;
     const float ScreenFill = 0.9f;
     const float AnimationSeconds = 0.22f;
     float openedAt;
@@ -62,13 +66,16 @@ public sealed class HotelGymEvidence : MonoBehaviour
         MeshCollider walkableGround = null;
         foreach (var filter in cafe.GetComponentsInChildren<MeshFilter>())
         {
-            if (!filter.sharedMesh) continue;
+            // Ground_Out is scenery outside the player's walkable surface.
+            if (!filter.sharedMesh || filter.name == "Ground_Out") continue;
+
             var collider = filter.GetComponent<MeshCollider>();
             if (!collider) collider = filter.gameObject.AddComponent<MeshCollider>();
             collider.sharedMesh = filter.sharedMesh;
 
             switch (filter.name)
             {
+                case "Magazine_Interview": interviewMagazine = filter.GetComponent<Renderer>(); break;
                 case "MainFloor": floor = collider; break;
                 case "MainDoorFrame": entrance = filter.transform; break;
                 case "SubDoorFrame": annex = filter.transform; break;
@@ -134,7 +141,9 @@ public sealed class HotelGymEvidence : MonoBehaviour
         hinge.SetParent(panel.parent, false);
         hinge.SetPositionAndRotation(panel.position, Quaternion.identity);
         panel.SetParent(hinge, true);
-        hinge.gameObject.AddComponent<HingedDoor>();
+        var door = hinge.gameObject.AddComponent<HingedDoor>();
+        if (panel.name == "StorageDoor")
+            door.ReverseOpeningDirection();
     }
 
     void Start()
@@ -144,9 +153,15 @@ public sealed class HotelGymEvidence : MonoBehaviour
         walker.IsOverSceneMenu = caseMenu.Contains;
     }
 
-    internal void Open(int index)
+    internal void Open(int index, Renderer subject)
     {
-        if (selected >= 0 || index < 0 || index >= clues.Length || !clues[index].image) return;
+        if (selected >= 0 || index < 0 || index >= clues.Length) return;
+        if (!clues[index].image)
+        {
+            renderedCloseUp = CaptureCloseUp(subject, clues[index].objectName == "Cup_Lip" ? interviewMagazine : null);
+            if (!renderedCloseUp) return;
+        }
+
         selected = index;
         openedAt = Time.unscaledTime;
         openedFrame = Time.frameCount;
@@ -158,9 +173,78 @@ public sealed class HotelGymEvidence : MonoBehaviour
     void Close()
     {
         selected = -1;
+        if (renderedCloseUp)
+        {
+            Destroy(renderedCloseUp);
+            renderedCloseUp = null;
+        }
         touchControls.SetActive(!FirstPersonWalker.UsesDesktopMouse);
         interactor.enabled = true;
         walker.enabled = true;
+    }
+
+    static RenderTexture CaptureCloseUp(Renderer subject, Renderer companion)
+    {
+        Camera playerCamera = Camera.main;
+        if (!subject || !playerCamera) return null;
+
+        Bounds bounds = subject.bounds;
+        if (companion) bounds.Encapsulate(companion.bounds);
+        Vector3 direction = (bounds.center - playerCamera.transform.position).normalized;
+        if (direction == Vector3.zero) direction = playerCamera.transform.forward;
+        if (companion)
+        {
+            // Face the table from the cup side so the magazine sits to the left and slightly behind it.
+            Vector3 towardMagazine = Vector3.ProjectOnPlane(companion.bounds.center - subject.bounds.center, Vector3.up).normalized;
+            Vector3 acrossTable = Vector3.Cross(Vector3.up, towardMagazine);
+            direction = (acrossTable + towardMagazine * .25f + Vector3.down * .95f).normalized;
+        }
+        Quaternion rotation = Quaternion.LookRotation(direction, companion ? Vector3.up : playerCamera.transform.up);
+        float radius = Mathf.Max(bounds.extents.magnitude, .015f);
+        float distance = companion ? radius * 2f :
+            Mathf.Min(radius * 2f, Vector3.Distance(bounds.center, playerCamera.transform.position));
+        var camera = new GameObject("Hotel clue close-up camera").AddComponent<Camera>();
+        camera.enabled = false;
+        camera.transform.SetPositionAndRotation(bounds.center - direction * distance, rotation);
+        camera.cullingMask = playerCamera.cullingMask;
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color32(39, 34, 31, 255);
+        camera.orthographic = true;
+        camera.orthographicSize = radius * 1.15f;
+        camera.nearClipPlane = .005f;
+        camera.farClipPlane = distance + radius * 4f;
+
+        var destination = new RenderTexture(companion ? 1024 : 768, 768, 24) { name = subject.name + " close-up" };
+        camera.aspect = (float)destination.width / destination.height;
+        if (companion)
+        {
+            Vector3 right = camera.transform.right;
+            Vector3 up = camera.transform.up;
+            float halfWidth = Vector3.Dot(bounds.extents, new Vector3(Mathf.Abs(right.x), Mathf.Abs(right.y), Mathf.Abs(right.z)));
+            float halfHeight = Vector3.Dot(bounds.extents, new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)));
+            camera.orthographicSize = Mathf.Max(halfWidth / camera.aspect, halfHeight) * 1.15f;
+        }
+        try
+        {
+            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = destination };
+            if (RenderPipeline.SupportsRenderRequest(camera, request))
+            {
+                RenderPipeline.SubmitRenderRequest(camera, request);
+                return destination;
+            }
+        }
+        catch
+        {
+            Destroy(destination);
+            throw;
+        }
+        finally
+        {
+            Destroy(camera.gameObject);
+        }
+
+        Destroy(destination);
+        return null;
     }
 
 #if ENABLE_INPUT_SYSTEM
@@ -218,6 +302,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void OnDisable()
     {
+        if (selected >= 0) Close();
         caseMenu?.SetVisible(false, false);
         deduction?.Close();
         SetMenuPaused(false);
@@ -241,8 +326,6 @@ public sealed class HotelGymEvidence : MonoBehaviour
     void DrawEvidence()
     {
         Clue clue = clues[selected];
-        if (!clue.image) return;
-
         float progress = Mathf.Clamp01((Time.unscaledTime - openedAt) / AnimationSeconds);
         float eased = 1f - Mathf.Pow(1f - progress, 3f);
 
@@ -250,7 +333,9 @@ public sealed class HotelGymEvidence : MonoBehaviour
         GUI.color = new Color(0f, 0f, 0f, 0.8f * eased);
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
 
-        if (clue.image2)
+        if (renderedCloseUp)
+            DrawSingleImage(renderedCloseUp, eased);
+        else if (clue.image2)
             DrawImageGrid(clue, eased);
         else
             DrawSingleImage(clue.image, eased);
@@ -259,7 +344,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
         GUI.color = Color.white;
     }
 
-    static void DrawSingleImage(Texture2D image, float scale)
+    static void DrawSingleImage(Texture image, float scale)
     {
         float aspect = image.width / (float)Mathf.Max(1, image.height);
         float height = Screen.height * ScreenFill;
@@ -313,14 +398,14 @@ public sealed class HotelGymEvidence : MonoBehaviour
         }
     }
 
-    static void DrawFramedImage(Texture2D image, Rect rect, float alpha)
+    static void DrawFramedImage(Texture image, Rect rect, float alpha)
     {
         float border = Mathf.Max(4f, rect.height * 0.025f);
         GUI.color = new Color(0.95f, 0.94f, 0.9f, alpha);
         GUI.DrawTexture(new Rect(rect.x - border, rect.y - border,
             rect.width + border * 2f, rect.height + border * 2f), Texture2D.whiteTexture);
         GUI.color = new Color(1f, 1f, 1f, alpha);
-        GUI.DrawTexture(rect, image, ScaleMode.StretchToFill);
+        GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
     }
 
     void DrawCloseHint(float alpha)
