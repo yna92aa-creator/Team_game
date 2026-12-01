@@ -31,7 +31,7 @@ public class TapInteractor : MonoBehaviour
 
     void OnTap(Vector2 screenPos)
     {
-        if (FirstPersonWalker.UsesDesktopMouse) return;
+        if (FirstPersonWalker.UsesDesktopMouse || PortablePhone.PhoneUI.IsOpen || PortablePhone.PhoneUI.JustClosed) return;
         // 게시판 등을 확대해서 보고 있을 때는 화면 아무 곳이나 탭하면 원래대로
         if (InspectTarget.Active != null) { InspectTarget.ExitActive(); return; }
         if (CaseReportHUD.IsOpen || DialogueTarget.IsTalking) return;   // 보고서·대화 중에는 뒤쪽 물건 안 눌림

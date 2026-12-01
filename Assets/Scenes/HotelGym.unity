@@ -446,21 +446,9 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   clues:
-  - objectName: Note_Note
-    label: "\uBA54\uBAA8"
-    image: {fileID: 2800000, guid: 2b98e6a9076de384dbfb5d4252d9685e, type: 3}
-  - objectName: Lipstick
-    label: "\uB9BD\uC2A4\uD2F1"
-    image: {fileID: 0}
-  - objectName: DrugCase_1
-    label: "\uC57D\uD1B5"
-    image: {fileID: 0}
   - objectName: Cup_Lip
     label: "\uB9BD\uC2A4\uD2F1 \uC790\uAD6D\uC774 \uC788\uB294 \uCEF5"
     image: {fileID: 0}
-  - objectName: Magazine_Interview
-    label: "\uC778\uD130\uBDF0 \uC7A1\uC9C0"
-    image: {fileID: 2800000, guid: 95dcf59710f092e4b88a247a45e21a53, type: 3}
   - objectName: Ad
     label: "\uAD11\uACE0"
     image: {fileID: 2800000, guid: b51b2042f7d26da49a20964fbeca8b45, type: 3}

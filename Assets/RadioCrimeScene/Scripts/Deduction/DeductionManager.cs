@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -165,11 +166,20 @@ public sealed class DeductionManager : MonoBehaviour
 
     IEnumerator GradeRadioQuiz(bool culpritCorrect, string[] answers)
     {
+        var unresolved = quiz.ResolveRadioAnswers(answers, out var correct);
+        if (unresolved.Count == 0)
+        {
+            busy = false;
+            ui.SetBusy(false);
+            yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct));
+            yield break;
+        }
+
         UnityWebRequestAsyncOperation operation = null;
         string error = "채점에 실패했습니다. 다시 제출하세요.";
         try
         {
-            pending = AICausalEvaluator.CreateRadioQuiz(endpoint, answers, timeoutSeconds);
+            pending = AICausalEvaluator.CreateRadioQuiz(endpoint, unresolved, timeoutSeconds);
             operation = pending.SendWebRequest();
         }
         catch (Exception)
@@ -177,29 +187,31 @@ public sealed class DeductionManager : MonoBehaviour
             error = "채점 서버 주소와 Unity의 HTTP 연결 설정을 확인한 뒤 다시 제출하세요.";
         }
 
-        bool[] correct = null;
+        Dictionary<int, bool> verdicts = null;
         if (operation != null)
         {
             yield return operation;
             if (pending.result == UnityWebRequest.Result.Success)
             {
-                try { correct = AICausalEvaluator.ParseRadioQuiz(pending.downloadHandler.text); }
+                try { verdicts = AICausalEvaluator.ParseRadioQuiz(pending.downloadHandler.text, unresolved); }
                 catch (Newtonsoft.Json.JsonException) { }
             }
+            else if (pending.responseCode == 0 && pending.error == "Request timeout")
+                error = "채점 시간이 초과됐습니다. 다시 제출하세요.";
             else error = AICausalEvaluator.ErrorMessage(pending);
         }
         pending?.Dispose();
         pending = null;
         busy = false;
         ui.SetBusy(false);
-        if (correct == null)
+        if (verdicts == null)
         {
             ui.SetStatus(error);
             yield break;
         }
 
-        for (int i = 0; i < answers.Length; i++)
-            if (string.IsNullOrWhiteSpace(answers[i])) correct[i] = false;
+        foreach (var verdict in verdicts)
+            correct[verdict.Key - 2] = verdict.Value;
         yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct));
     }
 

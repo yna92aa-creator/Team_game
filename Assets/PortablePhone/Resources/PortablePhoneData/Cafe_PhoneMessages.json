@@ -1,0 +1,21 @@
+{
+  "clock": "18:00",
+  "date": "12월 1일 화요일",
+  "conversations": [
+    {
+      "title": "친구",
+      "participants": [
+        { "name": "친구", "profile": "Profile_Friend" }
+      ],
+      "messages": [
+        { "sender": "친구", "time": "10:20", "text": "내일부터 주변에서 촬영하나 봐. 미리 양해 구하고 감." },
+        { "sender": "사장", "sent": true, "time": "10:21", "text": "무슨 촬영이래?" },
+        { "sender": "친구", "time": "10:21", "text": "그런 건 원래 안 알려줘ㅋㅋㅋ" },
+        { "sender": "사장", "sent": true, "time": "10:24", "text": "흠... 야 지금 손님이 알려주셨는데, 걔 촬영인가 봐. 왜 하필 여기래." },
+        { "sender": "친구", "time": "10:24", "text": "악ㅋㅋㅋㅋ" },
+        { "sender": "친구", "time": "10:24", "text": "왜 내일 가서 인사 한번 하고 와~ 우리 학년에서 가장 잘 된 애가 걔일 걸?" },
+        { "sender": "사장", "sent": true, "time": "10:25", "text": "됐다! 일이나 할래. 갑자기 흥이 떨어졌어." }
+      ]
+    }
+  ]
+}

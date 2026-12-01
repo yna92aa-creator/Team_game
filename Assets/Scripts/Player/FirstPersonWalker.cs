@@ -106,12 +106,12 @@ public class FirstPersonWalker : MonoBehaviour
     {
         walkingThisFrame = false;
         Vector2 lookDelta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
+        if (PortablePhone.PhoneUI.IsOpen) return;
         bool clicked = false;
         bool run = false;
 #if ENABLE_INPUT_SYSTEM
         if (UsesDesktopMouse)
         {
-            if (PortablePhone.PhoneUI.IsOpen) return;
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
             bool restoring = restoreMouseCapture || PortablePhone.PhoneUI.JustClosed;
