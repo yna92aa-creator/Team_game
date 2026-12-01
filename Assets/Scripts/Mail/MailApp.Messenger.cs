@@ -6,8 +6,8 @@ using UnityEngine.UI;
 
 public partial class MailApp
 {
-    const string September28 = "9월 28일 일요일";
-    const string September29 = "9월 29일 월요일";
+    const string September28 = "9월 28일 토요일";
+    const string September29 = "9월 29일 일요일";
     const string BankContact = "새온은행";
 
     static readonly (string name, (string text, string date)[] incoming, string reply)[] Conversations =
