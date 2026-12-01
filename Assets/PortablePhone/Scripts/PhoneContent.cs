@@ -49,6 +49,8 @@ public class PhoneContent
     public string clock = "23:40";
     public string date = "11월 24일 화요일";
     public bool useCalendarWeekdays;
+    [Tooltip("켜면 메시지 앱을 '톡' 채팅 모양 대신 예전 문자(SMS) 모양으로 보여 준다 (03 교수 살인사건)")]
+    public bool smsStyle;
     public string battery = "91%";
     public string myNumber = "010-0000-0000";
     [Tooltip("홈 화면 앱 (phone, message, internet, gallery, settings). 비워 두면 기본 네 개")]

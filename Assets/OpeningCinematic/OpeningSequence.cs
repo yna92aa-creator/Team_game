@@ -153,6 +153,8 @@ public sealed class OpeningSequence : MonoBehaviour
             musicDspTime = Math.Max(musicDspTime, AudioSettings.dspTime);
             musicSource.UnPause();
         }
+        if (doorMusic)
+            doorMusic.UnPause();
         if (ready)
             IsolateOpeningScene();
     }
@@ -163,6 +165,8 @@ public sealed class OpeningSequence : MonoBehaviour
             caseSceneLoad.allowSceneActivation = true;
         if (musicSource)
             musicSource.Pause();
+        if (doorMusic)
+            doorMusic.Pause();
 
         // The case loads in Single mode and unloads these scenes with the opening.
         if (caseSceneLoad == null)
@@ -1043,11 +1047,39 @@ public sealed class OpeningSequence : MonoBehaviour
                     Cue(start + stepTime, time, footstepClip, onFootstep);
                 }
             if (i == 3)
-                Cue(start + DoorSwingStart * beatSeconds[i], time, doorClip, onDoor, openingMusicVolume);
+            {
+                double doorTime = start + DoorSwingStart * beatSeconds[i];
+                Cue(doorTime, time, doorClip, onDoor, openingMusicVolume);
+                if (doorTime > previousTime && doorTime <= time)
+                    StartDoorMusic();
+            }
             if (i == 7)
                 Cue(start + .24 * beat.seconds + .6, time, paperClip, onPaper);
             start += beatSeconds[i];
         }
+    }
+
+    // 남자가 문을 여는 순간부터 02 라디오 사건 배경음악으로 바꿔 오프닝 애니메이션 끝까지 튼다.
+    const string DoorMusicPath = "RadioCaseMusic";
+    const float DoorMusicCrossfadeSeconds = .6f;
+    AudioSource doorMusic;
+    float doorMusicStartedAt = -1f;
+
+    void StartDoorMusic()
+    {
+        if (!doorMusic)
+        {
+            var clip = Resources.Load<AudioClip>(DoorMusicPath);
+            if (!clip) return;
+            doorMusic = gameObject.AddComponent<AudioSource>();
+            doorMusic.clip = clip;
+        }
+        doorMusic.playOnAwake = false;
+        doorMusic.spatialBlend = 0f;
+        doorMusic.loop = true;
+        doorMusic.volume = 0f;
+        doorMusic.Play();
+        doorMusicStartedAt = Time.unscaledTime;
     }
 
     void Cue(double trigger, double time, AudioClip clip, UnityEvent callback, float volume = 1f)
@@ -1176,6 +1208,8 @@ public sealed class OpeningSequence : MonoBehaviour
             director.Pause();
         if (musicSource)
             musicSource.Stop();
+        if (doorMusic)
+            doorMusic.Stop();
         if (audioSource)
             audioSource.Stop();
         ShowCaseBriefings();
@@ -1577,10 +1611,20 @@ public sealed class OpeningSequence : MonoBehaviour
             float remaining = (float)(Math.Min(duration / OpeningPlaybackSpeed, musicSource.clip.length) - playedSeconds);
             musicSource.volume = openingMusicVolume * Mathf.Clamp01(remaining / OpeningMusicFadeSeconds);
         }
+        if (doorMusic)
+        {
+            float x = Mathf.Clamp01((Time.unscaledTime - doorMusicStartedAt) / DoorMusicCrossfadeSeconds);
+            float left = (float)((duration - director.time) / OpeningPlaybackSpeed);
+            doorMusic.volume = openingMusicVolume * x * Mathf.Clamp01(left / OpeningMusicFadeSeconds);
+            if (musicSource)
+                musicSource.volume *= 1f - x;
+        }
         if (director.time >= duration)
         {
             if (musicSource)
                 musicSource.Stop();
+            if (doorMusic)
+                doorMusic.Stop();
             director.Pause();
             dialogueStartedAt = Time.unscaledTime;
             var dialogueSound = Resources.Load<AudioClip>(DialogueButtonPath);
@@ -1593,6 +1637,8 @@ public sealed class OpeningSequence : MonoBehaviour
     {
         if (musicSource)
             Destroy(musicSource);
+        if (doorMusic)
+            Destroy(doorMusic);
         if (runtimeTimeline)
         {
             foreach (var track in runtimeTimeline.GetOutputTracks())
