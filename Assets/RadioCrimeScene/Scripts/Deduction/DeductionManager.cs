@@ -14,7 +14,8 @@ public sealed class DeductionManager : MonoBehaviour
     [SerializeField] int mockScore;
     [SerializeField] MockCriterionScore[] mockOverrides;
     [SerializeField] string endpoint = "http://127.0.0.1:8766/grade";
-    [SerializeField] string quizEndpoint = "http://127.0.0.1:8767/grade";
+    [SerializeField] string quizEndpoint = "https://detective-game-ppaq.onrender.com/grade";
+    [SerializeField, Min(1)] int quizTimeoutSeconds = 120;
     [SerializeField, Min(1)] int timeoutSeconds = 45;
 
     CaseAnswerData data;
@@ -185,12 +186,12 @@ public sealed class DeductionManager : MonoBehaviour
         string error = "채점에 실패했습니다. 다시 제출하세요.";
         try
         {
-            pending = AICausalEvaluator.CreateQuiz(quizEndpoint, radio ? "rainy_night_radio_01" : "professor_murder_03", unresolved, timeoutSeconds);
+            pending = AICausalEvaluator.CreateQuiz(quizEndpoint, radio ? "rainy_night_radio_01" : "professor_murder_03", unresolved, quizTimeoutSeconds);
             operation = pending.SendWebRequest();
         }
         catch (Exception)
         {
-            error = "채점 서버 주소와 Unity의 HTTP 연결 설정을 확인한 뒤 다시 제출하세요.";
+            error = "채점 서버에 연결할 수 없습니다. 인터넷 연결을 확인한 뒤 다시 제출하세요.";
         }
 
         Dictionary<int, bool> verdicts = null;

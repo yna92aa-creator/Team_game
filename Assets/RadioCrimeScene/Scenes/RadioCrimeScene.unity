@@ -920,7 +920,8 @@ MonoBehaviour:
   mockScore: 0
   mockOverrides: []
   endpoint: http://127.0.0.1:8766/grade
-  quizEndpoint: http://127.0.0.1:8767/grade
+  quizEndpoint: https://detective-game-ppaq.onrender.com/grade
+  quizTimeoutSeconds: 120
   timeoutSeconds: 45
 --- !u!1 &2118000150
 GameObject:
