@@ -1,3 +1,4 @@
+using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -114,9 +115,9 @@ internal sealed class TeamGameSoundSettings : MonoBehaviour
         var panelInput = panel.gameObject.AddComponent<Button>();
         panelInput.transition = Selectable.Transition.None;
         panelInput.navigation = new Navigation { mode = Navigation.Mode.None };
-        TextAt(panel, "소리 설정", 24, 10, 320, 48, 32, TextAnchor.MiddleLeft);
+        TextAt(panel, "소리 설정", 24, 10, 320, 48, 30, TextAlignmentOptions.MidlineLeft);
         var close = Box("Close sound settings", panel, 394, 9, 48, 48, Color.clear);
-        TextAt(close, "×", 0, 0, 48, 48, 38, TextAnchor.MiddleCenter).color = Gold;
+        TextAt(close, "×", 0, 0, 48, 48, 38, TextAlignmentOptions.Midline).color = Gold;
         close.gameObject.AddComponent<Button>().onClick.AddListener(Close);
         AddSlider(panel, "배경음악", 68, true);
         AddSlider(panel, "효과음", 123, false);
@@ -125,7 +126,7 @@ internal sealed class TeamGameSoundSettings : MonoBehaviour
 
     void AddSlider(RectTransform panel, string title, float y, bool music)
     {
-        TextAt(panel, title, 24, y, 118, 46, 25, TextAnchor.MiddleLeft);
+        TextAt(panel, title, 24, y, 118, 46, 25, TextAlignmentOptions.MidlineLeft);
         var hit = Box(title + " slider", panel, 134, y, 220, 46, Color.clear);
         var track = Box("Track", hit, 9, 20, 202, 5, new Color32(81, 79, 79, 255));
         track.GetComponent<Image>().raycastTarget = false;
@@ -137,8 +138,7 @@ internal sealed class TeamGameSoundSettings : MonoBehaviour
         handle.pivot = new Vector2(.5f, .5f);
         var handleImage = handle.GetComponent<Image>();
         handleImage.sprite = knobSprite;
-        var percent = TextAt(panel, "", 374, y, 54, 46, 23, TextAnchor.MiddleRight);
-        percent.horizontalOverflow = HorizontalWrapMode.Overflow;
+        var percent = TextAt(panel, "", 374, y, 54, 46, 23, TextAlignmentOptions.MidlineRight);
         var slider = hit.gameObject.AddComponent<Slider>();
         slider.fillRect = fill;
         slider.handleRect = handle;
@@ -190,10 +190,10 @@ internal sealed class TeamGameSoundSettings : MonoBehaviour
         return rect;
     }
 
-    static Text TextAt(Transform parent, string value, float x, float y, float w, float h, int size, TextAnchor alignment)
+    static TextMeshProUGUI TextAt(Transform parent, string value, float x, float y, float w, float h, int size, TextAlignmentOptions alignment)
     {
-        var text = Rect(value, parent, x, y, w, h).gameObject.AddComponent<Text>();
-        text.font = PortablePhone.GameFonts.Korean;
+        var text = Rect(value, parent, x, y, w, h).gameObject.AddComponent<TextMeshProUGUI>();
+        text.font = DeductionSubmissionUI.InterfaceFont;
         text.text = value;
         text.fontSize = size;
         text.color = new Color32(255, 246, 225, 255);
