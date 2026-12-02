@@ -13,6 +13,7 @@ public partial class DocumentViewer : MonoBehaviour
     public const string Receipt = "receipt", Contract = "contract", Approval = "approval", Resignation = "resignation";
     public const string WriterResignation = "writer_resignation";
     public const string TodayCueSheet = "cuesheet_today", OldCueSheet = "cuesheet_0520";
+    public const string StudioBroadcastChecklist = "studio_broadcast_checklist";
     public const string StoreReceipt = "receipt_store", BusinessCards = "business_cards";
     public const string SoheuiScript = "script_soheui_1027";   // 문소희 서랍: 10/27 클로징 원본 원고 (JSON)
 
@@ -100,6 +101,7 @@ public partial class DocumentViewer : MonoBehaviour
             case Resignation: BuildResignation(); break;
             case WriterResignation: BuildResignation(WriterB, "메인 작가", "2026년   11월   24일"); break;
             case TodayCueSheet: BuildTodayCueSheet(); break;
+            case StudioBroadcastChecklist: BuildStudioBroadcastChecklist(); break;
             case OldCueSheet: BuildOldCueSheet(); break;
             case StoreReceipt: BuildStoreReceipt(); break;
             case BusinessCards: BuildBusinessCards(); break;
@@ -262,6 +264,25 @@ public partial class DocumentViewer : MonoBehaviour
             new[] { "21:15", "클로징", "협찬 고지 (한결건설)" },
         }, 6, 24);
         T("※ 이번 주는 음악 특집으로 청취자 문자 코너를 쉽니다.", 24, color: Gray, gap: 0);
+        End();
+    }
+
+    void BuildStudioBroadcastChecklist()
+    {
+        Begin(1000, new Color32(249, 245, 229, 255), font, 60);
+        T("비 오는 밤의 라디오", 42, bold: true, gap: 6);
+        T("송출 체크표", 36, bold: true, gap: 16);
+        T("2026년 11월 24일 (화)  ·  20:00~21:25", 26, gap: 8);
+        T("진행 · 콘솔 조작 · 송출 — 서도윤", 28, bold: true, gap: 24);
+        Table(new[] { 60f, 140f, 680f }, new[] { "", "시각", "항목" }, new[]
+        {
+            new[] { "□", "20:00", "오프닝 · 마이크 켜기" },
+            new[] { "□", "20:04", "음악 특집 1부 · 첫 곡 재생 후 마이크 끄기" },
+            new[] { "□", "21:10", "DJ 재량 5분" },
+            new[] { "□", "21:15", "클로징 · 한결건설 협찬 고지" },
+            new[] { "□", "21:25", "송출 종료" },
+        }, -1, 24);
+        T("첫 곡 재생 누르고 나서 마이크 끄기. 순서 헷갈리지 말 것.", 26, italic: true, gap: 0);
         End();
     }
 

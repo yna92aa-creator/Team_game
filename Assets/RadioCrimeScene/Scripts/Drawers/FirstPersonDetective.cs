@@ -481,7 +481,9 @@ public class FirstPersonDetective : MonoBehaviour
             if (!item) item = collider.GetComponentInParent<PCClickTarget>();
             if (!item) item = collider.GetComponentInParent<PhotoZoom>();
             if (!item) item = collider.GetComponentInParent<RFIDUsbTarget>();
-            if (!item) item = collider.GetComponentInParent<DrawerToggle>();
+            if (!item && collider.GetComponentInParent<DrawerToggle>() is { } drawer &&
+                DrawerAutoSetup.IsDrawerName(drawer.name))
+                item = drawer;
             if (item) outline.Draw(_cam, item);
         }
         _deductionEntry?.SetVisible(_deduction == null || !_deduction.IsReportOpen,

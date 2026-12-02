@@ -46,9 +46,10 @@ public class DrawerAutoSetup : MonoBehaviour
         ("책상 2 서랍 3", new[] { "Phone_Body", "Phone_Screen" }, "휴대폰", typeof(PhoneClickTarget)),
     };
 
-    public static bool IsDrawerName(string name) => DrawerName.IsMatch(name);
+    public static bool IsDrawerName(string name) => DrawerName.IsMatch(name) &&
+        name is not ("콘솔 서랍 1" or "콘솔 서랍 2" or "콘솔 서랍 3");
     public static bool IsOpenableName(string name) =>
-        DrawerName.IsMatch(name) || CabinetDoorName.IsMatch(name) ||
+        IsDrawerName(name) || CabinetDoorName.IsMatch(name) ||
         (NameAliases.TryGetValue(name, out var alias) && IsOpenableName(alias));
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -109,7 +110,7 @@ public class DrawerAutoSetup : MonoBehaviour
         var openables = new List<Openable>();
         foreach (var t in all)
         {
-            bool isDrawer = DrawerName.IsMatch(t.name);
+            bool isDrawer = IsDrawerName(t.name);
             bool isDoor = !isDrawer && CabinetDoorName.IsMatch(t.name);
             if (!isDrawer && !isDoor) continue;
             // 이미 처리된 부모 아래의 자식(손잡이 등)은 부모와 함께 움직이므로 건너뜀
@@ -138,6 +139,7 @@ public class DrawerAutoSetup : MonoBehaviour
         }
 
         PlaceStudioScrapbook(byName);
+        PlaceStudioBroadcastChecklist(byName);
 
         if (openables.Count == 0)
         {
@@ -150,6 +152,70 @@ public class DrawerAutoSetup : MonoBehaviour
         sb.AppendLine($"[DrawerAutoSetup] 열 수 있는 것 {openables.Count}개를 설정했습니다:");
         foreach (var o in openables) sb.AppendLine($"  - {o.name} ({o.KindName})");
         Debug.Log(sb.ToString());
+    }
+
+    static void AddPropPart(Transform parent, string name, PrimitiveType shape, Vector3 offset,
+        Vector3 size, Color color, Quaternion? rotation = null)
+    {
+        var part = GameObject.CreatePrimitive(shape);
+        part.name = name;
+        part.layer = parent.gameObject.layer;
+        part.transform.SetPositionAndRotation(parent.TransformPoint(offset), parent.rotation * (rotation ?? Quaternion.identity));
+        part.transform.localScale = size;
+        part.transform.SetParent(parent, true);
+
+        var collider = part.GetComponent<Collider>();
+        collider.enabled = false;
+        Destroy(collider);
+
+        var properties = new MaterialPropertyBlock();
+        properties.SetColor("_BaseColor", color);
+        properties.SetColor("_Color", color);
+        part.GetComponent<Renderer>().SetPropertyBlock(properties);
+    }
+
+    static void PlaceStudioBroadcastChecklist(Dictionary<string, Transform> byName)
+    {
+        const string objectName = "Studio_BroadcastChecklist";
+        if (!byName.TryGetValue("콘솔 상판", out var desk) ||
+            !byName.TryGetValue("대본", out var script) ||
+            !byName.TryGetValue("스크립트 묶음", out var scriptStack) ||
+            desk.Find(objectName) != null ||
+            !TryGetBounds(desk, out var deskBounds) ||
+            !TryGetBounds(script, out var scriptBounds) ||
+            !TryGetBounds(scriptStack, out var stackBounds))
+            return;
+
+        // 대본 옆, 콘솔 상판의 빈 공간에 놓는다.
+        Vector3 betweenScripts = stackBounds.center - scriptBounds.center;
+        Vector3 acrossDesk = SnapToAxis(betweenScripts);
+        Vector3 position = scriptBounds.center + Vector3.Project(betweenScripts, acrossDesk) * 0.62f;
+        position.y = deskBounds.max.y + 0.001f;
+        var checklist = new GameObject(objectName);
+        checklist.layer = desk.gameObject.layer;
+        checklist.transform.SetPositionAndRotation(position, Quaternion.LookRotation(Vector3.Cross(acrossDesk, Vector3.up)));
+        checklist.transform.SetParent(desk, true);
+
+        var paperSize = new Vector3(.21f, .003f, .297f);
+        var paperCenter = Vector3.up * (paperSize.y / 2f);
+        var ink = new Color32(69, 83, 96, 255);
+        AddPropPart(checklist.transform, "용지", PrimitiveType.Cube, paperCenter, paperSize,
+            new Color32(249, 245, 229, 255));
+        AddPropPart(checklist.transform, "제목", PrimitiveType.Cube, new Vector3(0, .0035f, .106f),
+            new Vector3(.145f, .001f, .012f), ink);
+        for (int row = 0; row < 5; row++)
+        {
+            float rowOffset = .054f - row * .027f;
+            AddPropPart(checklist.transform, "체크란", PrimitiveType.Cube, new Vector3(-.077f, .0035f, rowOffset),
+                new Vector3(.009f, .001f, .009f), ink);
+            AddPropPart(checklist.transform, "항목", PrimitiveType.Cube, new Vector3(.012f, .0035f, rowOffset),
+                new Vector3(.137f, .001f, .004f), ink);
+        }
+
+        var collider = checklist.AddComponent<BoxCollider>();
+        collider.center = paperCenter;
+        collider.size = paperSize;
+        checklist.AddComponent<DocumentClickTarget>().docId = DocumentViewer.StudioBroadcastChecklist;
     }
 
     static void PlaceStudioScrapbook(Dictionary<string, Transform> byName)
@@ -471,7 +537,7 @@ public class DrawerAutoSetup : MonoBehaviour
 
         float depth = hasCabinet ? Vector3.Scale(cabinetBounds.size, Abs(dir)).magnitude
                                  : Vector3.Scale(drawerBounds.size, Abs(dir)).magnitude;
-        distance = depth * (drawer.name is "콘솔 서랍 1" or "콘솔 서랍 2" or "콘솔 서랍 3" ? 0.3f : 0.6f);
+        distance = depth * 0.6f;
         if (distance < 0.05f) distance = Mathf.Max(drawerBounds.size.x, drawerBounds.size.z) * 0.5f;
     }
 
