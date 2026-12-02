@@ -123,7 +123,7 @@ public sealed class OpeningSequence : MonoBehaviour
     float dialogueStartedAt = -1;
     GUIStyle presentationButton, dialogueBody, dialogueSpeaker, caseTitle, caseDescription;
     Texture2D detectiveSilhouette, backArrow;
-    const string DetectiveLine = "오늘도 출근했군. 오늘 네가 맡은 사건들의 사건보고서다. 내가 할 일이 없게 최대한 일을 마무리하고 와주게.  기대하겠네";
+    const string DetectiveLine = "왔군. 오늘 자네가 맡을 사건들이네. 보고서부터 살펴보게.";
     const float TitleZoomSeconds = 1.32f;
     const double OpeningPlaybackSpeed = 1.25;
     const float DoorSwingStart = .33f;
