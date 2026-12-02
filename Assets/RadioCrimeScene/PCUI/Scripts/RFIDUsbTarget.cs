@@ -36,7 +36,7 @@ public class RFIDUsbTarget : MonoBehaviour
     {
         //          리더기 오브젝트 이름        장소        드라이브  파일 이름                    JSON (Assets/Documents/Resources/ 아래)
         new Reader("RFID_Reader_ROOT",        "작가실",   "E:",     "WRITERS_7F_20261124.csv", "DocumentData/RFID_Writers"),
-        new Reader("RFID_Reader_Studio_ROOT", "라디오룸", "F:",     "STUDIO_20261124.csv",     "DocumentData/RFID_Studio"),
+        new Reader("RFID_Reader_ROOT.001", "라디오룸", "F:",     "STUDIO_20261124.csv",     "DocumentData/RFID_Studio"),
     };
 
     // 챙긴 USB는 한 PC에 연결돼 있거나 플레이어가 들고 있다.

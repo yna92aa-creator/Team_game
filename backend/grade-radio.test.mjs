@@ -195,26 +195,26 @@ test('professor grading uses its own prompt and sends only verified marks to Uni
     await assert.rejects(gradeProfessorQuiz(professorSubmission, options), { status: 502 });
 });
 
-test('professor grading requires both code keywords and Gemini approval', async () => {
+test('professor grading keeps Gemini approvals and checks rejected short answers', async () => {
     const payload = {
         ...professorSubmission,
         answers: [
             { id: 1, answer: '윤서하' },
-            { id: 2, answer: '「푸른 바다의 비밀」을 표절해 상을 탔다' },
-            { id: 3, answer: '전국문학상 트로피' },
+            { id: 2, answer: '교수가 학생의 푸른 바다의 비밀을 베껴 문학 대회에서 상을 받았다' },
+            { id: 3, answer: '전국문학상 대상' },
             { id: 4, answer: '밤 １０：１３ 이후' },
             { id: 5, answer: '비상구로 올라오지 않았다' },
         ],
     };
     const results = Object.fromEntries([1, 2, 3, 4, 5].map(id =>
-        ['q' + id, { correct: id !== 5, reason: '내부 근거' }]));
+        ['q' + id, { correct: id <= 2, reason: '내부 근거' }]));
     const { verdicts } = await gradeProfessorQuiz(payload, {
         apiKey: 'test',
         fetchGemini: async () => geminiResponse(JSON.stringify({
-            results, score: 4, passed: false, feedback: '기록을 다시 살펴보게.',
+            results, score: 2, passed: false, feedback: '기록을 다시 살펴보게.',
         })),
     });
-    assert.deepEqual(verdicts.map(({ correct }) => correct), [true, true, false, true, false]);
+    assert.deepEqual(verdicts.map(({ correct }) => correct), [true, true, true, true, false]);
 });
 
 

@@ -776,7 +776,11 @@ public class PhoneUI : MonoBehaviour
             UnityAction action;
             switch (id)
             {
-                case "phone":    icon = AppIcon("app_phone", x, y, size); action = OpenCalls; break;
+                case "phone":
+                    icon = Img(homeApps, "app_phone", x, y, size, size,
+                        Resources.Load<Sprite>("PortablePhoneUI/ref_app_phone"), Color.white, true);
+                    action = OpenCalls;
+                    break;
                 case "message":  icon = AppIcon("app_message", x, y, size); action = ShowList; break;
                 case "internet": icon = AppIcon("app_internet", x, y, size); action = OpenBrowser; break;
                 case "gallery":  icon = AppIcon("app_gallery", x, y, size); action = () => Toast("저장된 사진이 없습니다"); break;
