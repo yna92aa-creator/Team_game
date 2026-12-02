@@ -50,7 +50,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     DeductionEntryUI caseMenu;
     bool menuPaused;
 
-    void Awake()
+    void SetupScene()
     {
         font = Resources.Load<Font>("Fonts/NotoSansKR-Regular");
         touchControls.SetActive(!FirstPersonWalker.UsesDesktopMouse);
@@ -182,6 +182,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void Start()
     {
+        SetupScene();
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
         caseMenu = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseBriefings);
         TeamGameSoundSettings.BuildForEpisode(this, () => !EvidenceOpen && !deduction.IsOpen);
