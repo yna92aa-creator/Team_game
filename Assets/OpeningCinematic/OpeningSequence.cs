@@ -143,6 +143,7 @@ public sealed class OpeningSequence : MonoBehaviour
     bool ready, waitingForTitleClick;
     readonly List<Material> temporaryMaterials = new List<Material>();
     readonly List<GameObject> suspendedSceneRoots = new List<GameObject>();
+    readonly List<(AudioSource Source, int Sample)> suspendedLoops = new();
     Scene previousActiveScene;
 
     void OnEnable()
@@ -174,9 +175,20 @@ public sealed class OpeningSequence : MonoBehaviour
             foreach (var root in suspendedSceneRoots)
                 if (root)
                     root.SetActive(true);
+
+            foreach (var loop in suspendedLoops)
+            {
+                var source = loop.Source;
+                if (!source || !source.isActiveAndEnabled || !source.clip || source.isPlaying)
+                    continue;
+
+                source.timeSamples = Mathf.Clamp(loop.Sample, 0, source.clip.samples - 1);
+                source.Play();
+            }
         }
 
         suspendedSceneRoots.Clear();
+        suspendedLoops.Clear();
         previousActiveScene = default;
     }
 
@@ -197,6 +209,10 @@ public sealed class OpeningSequence : MonoBehaviour
             {
                 if (!root.activeSelf)
                     continue;
+
+                foreach (var source in root.GetComponentsInChildren<AudioSource>())
+                    if (source.loop && source.isPlaying && source.clip)
+                        suspendedLoops.Add((source, source.timeSamples));
 
                 suspendedSceneRoots.Add(root);
                 root.SetActive(false);
