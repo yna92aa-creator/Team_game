@@ -253,6 +253,10 @@ public sealed class OpeningSequence : MonoBehaviour
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
         audioSource.spatialBlend = 0;
+        // 클릭 순간 끊기지 않도록 효과음을 미리 불러와 메모리에 올려 둔다
+        titleWhoosh = Resources.Load<AudioClip>("TitleZoomWhoosh");
+        if (titleWhoosh)
+            titleWhoosh.LoadAudioData();
         var menuClick = Resources.Load<AudioClip>(MenuClickPath);
         if (menuClick)
         {
@@ -1648,7 +1652,12 @@ public sealed class OpeningSequence : MonoBehaviour
         waitingForTitleClick = false;
         titleZoomStartedAt = Time.unscaledTime;
         startAfterTitleZoom = true;
+        // 발자국 쪽으로 확대될 때 '슈우욱' 효과음
+        if (titleWhoosh && audioSource)
+            audioSource.PlayOneShot(titleWhoosh, .55f);
     }
+
+    AudioClip titleWhoosh;
 
     void Update()
     {

@@ -692,7 +692,6 @@ MonoBehaviour:
   walkingFieldOfView: 66
   outputCamera: {fileID: 330585545}
   titleCard: {fileID: 2800000, guid: 6b950f045f93431598c1d5e3d02561a5, type: 3}
-  titleCardTiles: []
   caseBriefingImages:
   - {fileID: 0}
   - {fileID: 0}
@@ -702,8 +701,8 @@ MonoBehaviour:
   firstPersonCharacterPrefab: {fileID: 919132149155446097, guid: d94c4649d2df4c20a186605222d85c66, type: 3}
   firstPersonWristMesh: {fileID: 0}
   openingWalkPrefab: {fileID: 919132149155446097, guid: cdb4b326419448898dd919c06236f25c, type: 3}
-  footstepClip: {fileID: 8300000, guid: b9d485248fde4bdcae656ec5a83e32639, type: 3}
-  doorClip: {fileID: 0}
+  footstepClip: {fileID: 8300000, guid: b9d485248fde4bdcae656ec5a83e3263, type: 3}
+  doorClip: {fileID: 8300000, guid: ae41ab5dc7217a946ade78ff3180c5fd, type: 3}
   paperClip: {fileID: 8300000, guid: 8eca409ff9794a88b1bcd5d5ee99ffe4, type: 3}
   onFootstep:
     m_PersistentCalls:

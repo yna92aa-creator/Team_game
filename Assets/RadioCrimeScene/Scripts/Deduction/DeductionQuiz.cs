@@ -80,7 +80,7 @@ sealed class DeductionQuiz
             },
             new Question
             {
-                Text = "3. 살해 도구는 무엇인가?",
+                Text = "3. 살해 도구의 정확한 명칭은 무엇인가?",
             },
             new Question
             {
