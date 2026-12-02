@@ -43,6 +43,18 @@ public class PhoneClickTarget : MonoBehaviour
     public void PickUp()
     {
         if (PhoneUI.IsOpen) return;
+        var phoneContent = GetContent();
+        Vector3 center = InteractionPoint;
+        if (hideWhileOpen) SetVisible(false);
+        // 코드로 자동으로 붙은 경우(DrawerAutoSetup) 비어 있으므로, 1인칭 플레이어를 꺼서 화면을 보는 동안 시점/클릭이 움직이지 않게 한다
+        var toDisable = disableWhileOpen;
+        if ((toDisable == null || toDisable.Length == 0) && FirstPersonDetective.Instance != null)
+            toDisable = new MonoBehaviour[] { FirstPersonDetective.Instance };
+        PhoneUI.Get().Open(phoneContent, toDisable, center, () => SetVisible(true));
+    }
+
+    PhoneContent GetContent()
+    {
         // JSON 은 처음 열 때 한 번만 읽는다 (열 때마다 다시 만들지 않음)
         if (!resourceLoaded && !string.IsNullOrEmpty(contentResource))
         {
@@ -50,13 +62,16 @@ public class PhoneClickTarget : MonoBehaviour
             var loaded = PhoneDataLoader.Load(contentResource);
             if (loaded != null) content = loaded;
         }
-        Vector3 center = InteractionPoint;
-        if (hideWhileOpen) SetVisible(false);
-        // 코드로 자동으로 붙은 경우(DrawerAutoSetup) 비어 있으므로, 1인칭 플레이어를 꺼서 화면을 보는 동안 시점/클릭이 움직이지 않게 한다
-        var toDisable = disableWhileOpen;
-        if ((toDisable == null || toDisable.Length == 0) && FirstPersonDetective.Instance != null)
-            toDisable = new MonoBehaviour[] { FirstPersonDetective.Instance };
-        PhoneUI.Get().Open(content, toDisable, center, () => SetVisible(true));
+        return content;
+    }
+
+    internal bool HasUncollectedConversation(System.Predicate<string> collected)
+    {
+        var conversations = GetContent()?.conversations;
+        if (conversations == null) return false;
+        for (int i = 0; i < conversations.Count; i++)
+            if (!collected($"radio-chat:{i}:{conversations[i].title}")) return true;
+        return false;
     }
 
     void SetVisible(bool visible)

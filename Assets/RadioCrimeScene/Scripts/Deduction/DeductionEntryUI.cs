@@ -9,7 +9,7 @@ sealed class DeductionEntryUI
 {
     readonly GameObject root;
     readonly Canvas canvas;
-    readonly RectTransform area, report, request;
+    readonly RectTransform area, report, request, notebook;
     readonly TMP_Text label, shortcut;
     readonly Texture2D icon;
     readonly AudioClip clickClip;
@@ -50,6 +50,15 @@ sealed class DeductionEntryUI
             ? MakeFolder("사건 보고서", -236, new Color32(225, 185, 124, 255), onReport, out _)
             : null;
         request = MakeFolder("나가기", -20, new Color32(179, 197, 173, 255), onRequest, out _);
+        if (DetectiveNotebook.IsCase(owner.gameObject.scene.path))
+        {
+            var journal = owner.gameObject.AddComponent<DetectiveNotebook>();
+            notebook = MakeFolder("수집 증거", -344, new Color32(207, 169, 132, 255), () =>
+            {
+                journal.Open();
+                if (DetectiveNotebook.BlocksInput) root.SetActive(false);
+            }, out _);
+        }
 
         if (EventSystem.current == null)
         {
@@ -98,7 +107,8 @@ sealed class DeductionEntryUI
             shortcut.font = DeductionSubmissionUI.ShortcutFont;
         }
         canvas.sortingOrder = deductionOpen ? 1201 : 100;
-        root.SetActive(visible);
+        root.SetActive(visible && !DetectiveNotebook.BlocksInput);
+        if (notebook != null) notebook.gameObject.SetActive(!deductionOpen && !DetectiveNotebook.BlocksInput);
         var key = shortcut.gameObject;
         if (key.activeSelf == touch)
             key.SetActive(!touch);
@@ -108,5 +118,6 @@ sealed class DeductionEntryUI
         root.activeInHierarchy &&
         ((area.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(area, screenPosition)) ||
          (report != null && report.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(report, screenPosition)) ||
+         (notebook != null && notebook.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(notebook, screenPosition)) ||
          RectTransformUtility.RectangleContainsScreenPoint(request, screenPosition));
 }

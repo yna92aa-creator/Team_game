@@ -136,6 +136,8 @@ public partial class PCMessageUI
             : $"파일을 열 수 없습니다. ({reader.json}.json)";
 
         usbWindow.SetActive(true);
+        if (file?.lines != null)
+            DetectiveNotebook.Record("rfid-log:" + index, $"{reader.place} 출입 기록", usbText.text);
 
         float h = usbText.preferredHeight + 24f;
         var vp = (RectTransform)usbScroll.viewport;

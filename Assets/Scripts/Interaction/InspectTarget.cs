@@ -56,6 +56,16 @@ public class InspectTarget : MonoBehaviour, IInteractable
         if (cam == null) yield break;
 
         Active = this;
+        string targetName = name;
+        DetectiveNotebook.Record("inspect:" + targetName, "게시판 공지", reopen: () =>
+        {
+            foreach (var target in FindObjectsByType<InspectTarget>())
+                if (target.name == targetName)
+                {
+                    target.Interact();
+                    return;
+                }
+        });
         IsTransitioning = true;
 
         walker = FindFirstObjectByType<FirstPersonWalker>();

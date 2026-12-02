@@ -36,16 +36,7 @@ namespace PortablePhone
             if (!Application.isPlaying || PhoneUI.IsOpen || PhoneUI.JustClosed ||
                 PhotoViewer.IsShowing || MailApp.IsOpen || InspectTarget.Active != null) return;
 
-            if (content == null)
-            {
-                content = PhoneDataLoader.Load(contentResource);
-                if (content != null && (benchGallery || wallpaperSprite == "wallpaper_cat"))
-                {
-                    var benchContent = PhoneDataLoader.Load("PortablePhoneData/Bench");
-                    if (benchContent != null) content.conversations = benchContent.conversations;
-                }
-            }
-            if (content == null) return;
+            if (GetContent() == null) return;
             content.lockNotifications = lockNotifications;
             content.lockOnly = lockOnly;
             var evidencePhoto = captureEvidencePhoto?.Invoke();
@@ -71,6 +62,28 @@ namespace PortablePhone
                 foreach (var renderer in hidden)
                     if (renderer != null) renderer.enabled = true;
             }, benchGallery);
+        }
+
+        PhoneContent GetContent()
+        {
+            if (content != null) return content;
+            content = PhoneDataLoader.Load(contentResource);
+            if (content != null && (benchGallery || wallpaperSprite == "wallpaper_cat"))
+            {
+                var benchContent = PhoneDataLoader.Load("PortablePhoneData/Bench");
+                if (benchContent != null) content.conversations = benchContent.conversations;
+            }
+            return content;
+        }
+
+        internal bool HasUncollectedConversation(System.Predicate<string> collected)
+        {
+            if (lockOnly) return false;
+            var conversations = GetContent()?.conversations;
+            if (conversations == null) return false;
+            for (int i = 0; i < conversations.Count; i++)
+                if (!collected($"portable-chat:{i}:{PhoneUI.ChatTitle(conversations[i])}")) return true;
+            return false;
         }
     }
 }

@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class RoomPassage : MonoBehaviour
 {
+    const float StudioEntryRange = 1.25f;
+    const float WritersRoomEntryRange = 0.9f;
+
     [SerializeField] Transform writersRoom;
     [SerializeField] Transform studio;
 
@@ -11,6 +14,13 @@ public class RoomPassage : MonoBehaviour
 
     Transform _writersDoor;
     Transform _studioDoor;
+
+    internal string ClueLocation(Transform target)
+    {
+        if (writersRoom && target.IsChildOf(writersRoom)) return "직원실";
+        if (studio && target.IsChildOf(studio)) return "라디오룸";
+        return "방송국 현장";
+    }
 
     public void Initialize(string floorName, CharacterController player)
     {
@@ -30,13 +40,13 @@ public class RoomPassage : MonoBehaviour
 
     public bool TryGetDestination(Vector3 position, out Renderer floor, out Transform door, out string direction)
     {
-        if (IsNearDoor(position, _writersDoor))
+        if (IsNearDoor(position, _writersDoor, StudioEntryRange))
         {
             floor = StudioFloor;
             door = _studioDoor;
             direction = "라디오룸으로";
         }
-        else if (IsNearDoor(position, _studioDoor))
+        else if (IsNearDoor(position, _studioDoor, WritersRoomEntryRange, horizontalOnly: true))
         {
             floor = WritersFloor;
             door = _writersDoor;
@@ -51,11 +61,13 @@ public class RoomPassage : MonoBehaviour
         return floor != null && door != null;
     }
 
-    static bool IsNearDoor(Vector3 position, Transform door)
+    static bool IsNearDoor(Vector3 position, Transform door, float range, bool horizontalOnly = false)
     {
         if (door == null || !door.TryGetComponent<Renderer>(out var renderer)) return false;
         Vector3 closest = renderer.bounds.ClosestPoint(position);
-        return (position - closest).sqrMagnitude <= 1.25f * 1.25f;
+        Vector3 offset = position - closest;
+        if (horizontalOnly) offset.y = 0f;
+        return offset.sqrMagnitude <= range * range;
     }
 
     void ConfigureStudioEntrance(CharacterController player)

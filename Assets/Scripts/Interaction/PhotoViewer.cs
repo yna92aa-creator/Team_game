@@ -25,6 +25,12 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
     [Tooltip("멀리서도 눌러 볼 수 있는 벽 안내문 등에 사용")]
     [SerializeField] bool allowDistantTap;
     public bool AllowDistantTap => allowDistantTap;
+    internal string HintPlace => tiltedOverlap ? "CCTV 사진이 놓인 곳" :
+        sourceDrawer ? "서랍 안" : allowDistantTap ? "벽" : "주변";
+    internal string HintDescription => tiltedOverlap ? "비교해 볼 만한 사진이" :
+        captureFromCamera || isolatedFlat ? "날짜를 확인할 만한 달력이" :
+        inspectionMaterial != null ? "살펴볼 만한 가방이" :
+        allowDistantTap ? "읽어 볼 만한 안내문이" : "살펴볼 만한 사진이";
     [Tooltip("사진을 찾을 재질 이름 (앞부분만 같아도 됨)")]
     [SerializeField] string photoMaterial = "Desk_Photo_Mat";
     [Tooltip("사진이 화면에서 차지할 최대 비율")]
@@ -433,6 +439,11 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
         if (show)
         {
             IsShowing = true;
+            string title = tiltedOverlap ? "CCTV 사진" :
+                captureFromCamera || isolatedFlat ? "달력" :
+                inspectionMaterial != null ? "가방" :
+                allowDistantTap ? "벽 안내문" : "현장 사진";
+            DetectiveNotebook.Record("photo:" + name, title, images: new Texture[] { photo, secondPhoto });
             LockPlayer(true);
             root.SetActive(true);
             folderTurn = 1f;   // show the folder already open, no cover or page-turn

@@ -445,6 +445,11 @@ public partial class MailApp : MonoBehaviour
         RefreshCounts();
     }
 
+    internal bool HasUncollectedMail(System.Predicate<string> collected) =>
+        (Online || WifiConnected || reconnectButtonConnects) && mails.Exists(m => !collected(NotebookMailId(m.data)));
+
+    static string NotebookMailId(MailItem mail) => $"mail:{mail.date}:{mail.subject}";
+
     void ApplySearch()
     {
         searchText = searchField != null ? searchField.text.Trim() : "";
@@ -527,6 +532,9 @@ public partial class MailApp : MonoBehaviour
 
         var d = selected.data;
         bool sent = d.folder == MailFolder.Sent;
+        if (IsOpen && Online)
+            DetectiveNotebook.Record(NotebookMailId(d), $"메일 · {d.subject}",
+                $"{(sent ? "받는 사람" : "보낸 사람")}  {d.personName}\n날짜  {d.date}\n\n{d.body}");
         string person = string.IsNullOrEmpty(d.personAddress) ? d.personName : $"{d.personName} <{d.personAddress}>";
         fieldLabel1.text = sent ? "받는 사람 :" : "보낸 사람 :";
         fieldValue1.text = person;

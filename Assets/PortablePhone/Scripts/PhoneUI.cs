@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -570,6 +571,8 @@ public partial class PhoneUI : MonoBehaviour
         var conv = content.conversations[index];
         conv.unread = 0;
         threadTitle.text = ChatTitle(conv);
+        global::DetectiveNotebook.Record($"portable-chat:{index}:{threadTitle.text}", $"휴대폰 대화 · {threadTitle.text}",
+            string.Join("\n\n", conv.messages.Select(m => $"{m.date} {m.time} {m.sender}\n{m.text}".Trim())));
         ((NestedScrollRect)threadScroll).keepTopBoundary = conv.startAtFirstMessage;
         threadScroll.movementType = conv.startAtFirstMessage ? ScrollRect.MovementType.Clamped : ScrollRect.MovementType.Elastic;
         SetPage(threadPage);
@@ -620,7 +623,7 @@ public partial class PhoneUI : MonoBehaviour
         listScroll.verticalNormalizedPosition = scroll;
     }
 
-    static string ChatTitle(PhoneConversation conv) => conv.group && conv.participants.Count > 0
+    internal static string ChatTitle(PhoneConversation conv) => conv.group && conv.participants.Count > 0
         ? $"{conv.title}  {conv.participants.Count + 1}"
         : conv.title;
 

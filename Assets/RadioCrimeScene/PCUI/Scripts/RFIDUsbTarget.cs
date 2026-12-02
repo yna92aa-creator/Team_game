@@ -164,6 +164,8 @@ public class RFIDUsbTarget : MonoBehaviour
         if (IsTaken(readerIndex)) return;
         FirstPersonDetective.PlayInteractionSound("ItemPickup");
         taken.Add(readerIndex);
+        DetectiveNotebook.Record("rfid:" + readerIndex, $"{Info.place} 출입 기록 USB",
+            $"{Info.place} 출입 리더기에서 회수한 USB.\n파일 이름  {Info.fileName}");
         RFIDUsbNotice.Show(Info.PickupMessage);
         if (isUsbPart) gameObject.SetActive(false);   // 리더기에서 USB 가 사라진다
         else Destroy(this);                           // USB 부분이 따로 없으면 리더기는 두고 클릭만 막는다

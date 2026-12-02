@@ -136,6 +136,13 @@ public class PhotoZoom : MonoBehaviour
         if (photo == null) return;
         FirstPersonDetective.PlayInteractionSound("ItemPickup");
         Current = this;
+        string evidenceTitle = gameObject.name switch
+        {
+            WetHandkerchiefName => "젖은 손수건",
+            OnAirSignName => "방송 중 표시등",
+            _ => "현장 사진"
+        };
+        DetectiveNotebook.Record("zoom:" + name, evidenceTitle, images: new[] { photo });
         _openTime = Time.unscaledTime;
         _openFrame = Time.frameCount;
         _startRect = ScreenRectOfObject();

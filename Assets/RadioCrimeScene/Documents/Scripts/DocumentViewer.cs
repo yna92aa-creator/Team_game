@@ -129,6 +129,37 @@ public partial class DocumentViewer : MonoBehaviour
         Cursor.visible = true;
 
         IsOpen = true;
+        DetectiveNotebook.Record("document:" + docId, docId switch
+        {
+            Receipt => "영수증",
+            Contract => "계약서",
+            Approval => "결재 서류",
+            Resignation => "사직서",
+            WriterResignation => "메인 작가 사직서",
+            TodayCueSheet => "당일 큐시트",
+            OldCueSheet => "5월 20일 큐시트",
+            StudioBroadcastChecklist => "방송 체크리스트",
+            StoreReceipt => "편의점 영수증",
+            BusinessCards => "명함",
+            SoheuiScript => "문소희의 클로징 원고",
+            SubDJTermination => "계약 해지 통보서",
+            SubDJBadge => "방문증",
+            SubDJCamera => "카메라 속 사진",
+            SubDJNotebook => "기획 노트",
+            SubDJCueSheets => "큐시트 묶음",
+            SubDJDoorNotice => "구석방 출입 안내문",
+            StudioBrokenUSB => "부서진 USB",
+            StudioScrapbook => "방송 스크랩북",
+            StudioListenerReport => "청취자 보고서",
+            StudioArchive0520 => "5월 20일 방송 아카이브",
+            WritersWhiteboard => "작가실 화이트보드",
+            WritersBinders => "작가실 바인더",
+            _ => docId
+        }, reopen: () =>
+        {
+            var detective = FirstPersonDetective.Instance;
+            Get().Show(docId, detective ? new MonoBehaviour[] { detective } : null);
+        });
         StartCoroutine(PopIn());
     }
 

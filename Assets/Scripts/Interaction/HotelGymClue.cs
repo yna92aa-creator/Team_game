@@ -12,6 +12,8 @@ public sealed class HotelGymClue : MonoBehaviour, IInteractable
     }
 
     internal Vector3 PromptPosition(Vector3 fallback) => evidence.GetPromptPosition(index, fallback);
+    internal string NotebookId => evidence.ClueNotebookId(index);
+    internal string NotebookTitle => evidence.ClueNotebookTitle(index);
 
     internal void DrawOutline(Camera camera) => evidence.DrawClueOutline(camera, index, this);
 

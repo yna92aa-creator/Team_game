@@ -150,7 +150,7 @@ public class FirstPersonWalker : MonoBehaviour
         if (isHotelGym && entryWalkableSurface && transform.position.y < entryPosition.y - 5f)
             SetEntryView(entryPosition, entryDirection, eyeHeight, entryFieldOfView, entryWalkableSurface);
         Vector2 lookDelta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
-        if (PortablePhone.PhoneUI.IsOpen || TeamGameSoundSettings.IsOpen) return;
+        if (PortablePhone.PhoneUI.IsOpen || TeamGameSoundSettings.IsOpen || DetectiveNotebook.BlocksInput) return;
         bool clicked = false;
         bool run = false;
 #if ENABLE_INPUT_SYSTEM
@@ -272,7 +272,7 @@ public class FirstPersonWalker : MonoBehaviour
     {
         bool desktop = UsesDesktopMouse;
         if ((!desktop && !isHotelGym) || PortablePhone.PhoneUI.IsOpen ||
-            CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen) return;
+            CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen || DetectiveNotebook.BlocksInput) return;
 
         if (!desktop)
         {
@@ -325,7 +325,7 @@ public class FirstPersonWalker : MonoBehaviour
     {
         if (!UsesDesktopMouse || Cursor.lockState != CursorLockMode.Locked ||
             (gameObject.scene.path != OpeningSequence.TeamGameScenePath && !isHotelGym) ||
-            PortablePhone.PhoneUI.IsOpen || CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen ||
+            PortablePhone.PhoneUI.IsOpen || CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen || DetectiveNotebook.BlocksInput ||
             PhotoViewer.IsShowing || DialogueTarget.IsTalking || MailApp.IsOpen || InspectTarget.Active != null ||
             !interactor || !interactor.ViewCamera)
             return;

@@ -8,10 +8,11 @@ public class LaptopMailOpener : MonoBehaviour, IInteractable
 {
     [Tooltip("비워 두면 씬에 있는 MailApp을 자동으로 찾습니다")]
     [SerializeField] MailApp mailApp;
+    internal MailApp App => mailApp != null ? mailApp : MailApp.Instance;
 
     public void Interact()
     {
-        var app = mailApp != null ? mailApp : MailApp.Instance;
+        var app = App;
         if (app != null) app.Open();
     }
 }

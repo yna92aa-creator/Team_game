@@ -35,6 +35,9 @@ public sealed class HotelGymEvidence : MonoBehaviour
     bool showFloorPrompt;
     bool EvidenceOpen => selected >= 0 || floorShotOpen;
     Renderer lipstick;
+    internal Renderer LipstickHintTarget => lipstick;
+    internal string ClueNotebookId(int index) => "gym:" + clues[index].objectName;
+    internal string ClueNotebookTitle(int index) => clues[index].label;
     readonly List<Renderer> floorClueProps = new();
     readonly List<Renderer> floorOutlineProps = new();
     readonly List<Renderer> magazineProps = new();
@@ -221,6 +224,9 @@ public sealed class HotelGymEvidence : MonoBehaviour
         }
 
         selected = index;
+        var clue = clues[index];
+        DetectiveNotebook.Record(ClueNotebookId(index), ClueNotebookTitle(index),
+            images: new Texture[] { renderedCloseUp, clue.image, clue.image2, clue.image3, clue.image4 });
         BeginViewing();
     }
 
@@ -343,6 +349,8 @@ public sealed class HotelGymEvidence : MonoBehaviour
             if (!renderedCloseUp) return;
         }
         floorShotOpen = true;
+        DetectiveNotebook.Record("gym:lipstick", "바닥에 떨어진 립스틱",
+            images: new Texture[] { renderedCloseUp, floorShotImage });
         BeginViewing();
     }
 
@@ -350,7 +358,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void OnFloorTap(Vector2 screenPosition)
     {
-        if (FirstPersonWalker.UsesDesktopMouse || EvidenceOpen || menuPaused || !lipstick ||
+        if (FirstPersonWalker.UsesDesktopMouse || DetectiveNotebook.BlocksInput || EvidenceOpen || menuPaused || !lipstick ||
             PortablePhone.PhoneUI.IsOpen || PortablePhone.PhoneUI.JustClosed ||
             TeamGameSoundSettings.IsOpen || TeamGameSoundSettings.Contains(screenPosition) ||
             caseMenu?.Contains(screenPosition) == true) return;
@@ -396,7 +404,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void Update()
     {
-        if (TeamGameSoundSettings.IsOpen) return;
+        if (TeamGameSoundSettings.IsOpen || DetectiveNotebook.BlocksInput) return;
         if (PortablePhone.PhoneUI.IsOpen)
         {
             caseMenu.SetVisible(false, false);

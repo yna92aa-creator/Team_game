@@ -110,7 +110,7 @@ public partial class CaseReportHUD : MonoBehaviour
 
     void Update()
     {
-        if (folders == null || !viewer || !deduction) return;
+        if (folders == null || !viewer || !deduction || DetectiveNotebook.BlocksInput) return;
 
         var keyboard = UnityEngine.InputSystem.Keyboard.current;
         if (TeamGameSoundSettings.IsOpen)

@@ -63,7 +63,8 @@ public class FirstPersonDetective : MonoBehaviour
 
     // 화면을 덮는 창(휴대폰·사진·PC·서류)을 방금 닫았는지 / 열려 있는지
     static bool AnyJustClosed => PhoneUI.JustClosed || PhotoZoom.JustClosed || PCMessageUI.JustClosed || DocumentViewer.JustClosed;
-    static bool AnyOpen => PhoneUI.IsOpen || PhotoZoom.IsOpen || PCMessageUI.IsOpen || DocumentViewer.IsOpen;
+    static bool AnyOpen => PhoneUI.IsOpen || PhotoZoom.IsOpen || PCMessageUI.IsOpen || DocumentViewer.IsOpen ||
+        DetectiveNotebook.BlocksInput;
 
     static readonly RaycastHit[] _hits = new RaycastHit[16];
     static readonly HitDistanceComparer _byDistance = new HitDistanceComparer();
@@ -500,7 +501,7 @@ public class FirstPersonDetective : MonoBehaviour
     void Update()
     {
         _walkingThisFrame = false;
-        if (TeamGameSoundSettings.IsOpen) return;
+        if (TeamGameSoundSettings.IsOpen || DetectiveNotebook.BlocksInput) return;
         if (IsDeductionOpen && Keyboard.current?.f8Key.wasPressedThisFrame == true)
             _deduction.ShowDeduction();
         if (IsDeductionOpen) return;
