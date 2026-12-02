@@ -11,13 +11,11 @@ sealed class DeductionEntryUI
     readonly Canvas canvas;
     readonly RectTransform area, report, request, notebook;
     readonly TMP_Text label, shortcut;
-    readonly Texture2D icon;
     readonly AudioClip clickClip;
     readonly AudioSource clickSource;
 
     public DeductionEntryUI(Transform owner, Action onOpen, Action onReport, Action onRequest, Texture2D folderIcon = null)
     {
-        icon = folderIcon ? folderIcon : Resources.Load<Texture2D>("CaseReport_Icon");
         clickClip = Resources.Load<AudioClip>(OpeningSequence.MenuClickPath);
         // Keep the source active when opening a panel hides the folder HUD.
         clickSource = owner.gameObject.AddComponent<AudioSource>();
@@ -35,25 +33,25 @@ sealed class DeductionEntryUI
         scaler.referenceResolution = new Vector2(1280, 720);
         scaler.matchWidthOrHeight = 0.5f;
 
-        area = MakeFolder("최종 추리", -128, new Color32(160, 188, 206, 255), onOpen, out var deductionLabel);
+        area = MakeButton("최종 추리", -116, onOpen, out var deductionLabel);
         label = deductionLabel;
-        var key = DeductionSubmissionUI.Rect("F8 key", area, .15f, .68f, .85f, .92f);
+        var key = DeductionSubmissionUI.Rect("F8 key", area, .72f, .72f, .94f, .96f);
         shortcut = key.gameObject.AddComponent<TextMeshProUGUI>();
         shortcut.font = DeductionSubmissionUI.ShortcutFont;
-        shortcut.color = DeductionSubmissionUI.HudFill;
+        shortcut.color = new Color32(239, 213, 175, 255);
         shortcut.fontSize = 9;
         shortcut.text = "F8";
         shortcut.alignment = TextAlignmentOptions.Center;
         shortcut.raycastTarget = false;
 
         report = onReport != null
-            ? MakeFolder("사건 보고서", -236, new Color32(225, 185, 124, 255), onReport, out _)
+            ? MakeButton("사건 보고서", -212, onReport, out _)
             : null;
-        request = MakeFolder("나가기", -20, new Color32(179, 197, 173, 255), onRequest, out _);
+        request = MakeButton("나가기", -20, onRequest, out _);
         if (DetectiveNotebook.IsCase(owner.gameObject.scene.path))
         {
             var journal = owner.gameObject.AddComponent<DetectiveNotebook>();
-            notebook = MakeFolder("수집 증거", -344, new Color32(207, 169, 132, 255), () =>
+            notebook = MakeButton("수집 증거", 0, () =>
             {
                 journal.Open();
                 if (DetectiveNotebook.BlocksInput) root.SetActive(false);
@@ -68,27 +66,29 @@ sealed class DeductionEntryUI
         }
     }
 
-    RectTransform MakeFolder(string title, float right, Color cover, Action action, out TMP_Text text)
+    RectTransform MakeButton(string title, float right, Action action, out TMP_Text text)
     {
-        var folder = (RectTransform)new GameObject(title, typeof(RectTransform), typeof(Button)).transform;
-        folder.SetParent(root.transform, false);
-        folder.anchorMin = folder.anchorMax = folder.pivot = Vector2.one;
-        folder.anchoredPosition = new Vector2(right, -20);
-        const float width = 65f;
-        folder.sizeDelta = new Vector2(width, icon ? width * icon.height / icon.width : width);
-        var image = folder.gameObject.AddComponent<RawImage>();
-        image.texture = icon;
-        image.color = cover;
-        var caption = DeductionSubmissionUI.Rect("Label", folder, .04f, .07f, .96f, .26f);
+        bool tab = title == "수집 증거";
+        var rect = (RectTransform)new GameObject(title, typeof(RectTransform), typeof(RawImage), typeof(Button)).transform;
+        rect.SetParent(root.transform, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+        rect.anchoredPosition = new Vector2(right, tab ? -86f : -18f);
+        rect.sizeDelta = tab ? new Vector2(126, 34) : new Vector2(88, 58);
+        var image = rect.GetComponent<RawImage>();
+        image.texture = ButtonArt(title, tab);
+        var cleanup = rect.gameObject.AddComponent<DeductionIconTexture>();
+        cleanup.Texture = image.texture;
+        var caption = DeductionSubmissionUI.Rect("Label", rect, tab ? .31f : .03f,
+            tab ? .06f : .04f, .97f, tab ? .94f : .39f);
         text = caption.gameObject.AddComponent<TextMeshProUGUI>();
         text.font = DeductionSubmissionUI.KoreanFont;
         text.text = title;
-        text.fontSize = 10f;
+        text.fontSize = 13f;
         text.fontStyle = FontStyles.Bold;
         text.alignment = TextAlignmentOptions.Center;
-        text.color = DeductionSubmissionUI.HudFill;
+        text.color = new Color32(250, 236, 208, 255);
         text.raycastTarget = false;
-        var button = folder.GetComponent<Button>();
+        var button = rect.GetComponent<Button>();
         DeductionSubmissionUI.StyleControl(button, image);
         button.onClick.AddListener(() =>
         {
@@ -96,7 +96,57 @@ sealed class DeductionEntryUI
                 clickSource.PlayOneShot(clickClip, OpeningSequence.MenuClickVolume);
             action();
         });
-        return folder;
+        return rect;
+    }
+
+    static Texture2D ButtonArt(string title, bool tab)
+    {
+        int width = tab ? 126 : 88, height = tab ? 34 : 58;
+        var texture = new Texture2D(width * 2, height * 2, TextureFormat.RGBA32, false);
+        var pixels = new Color32[texture.width * texture.height];
+        Vector2 center = tab ? new Vector2(28, 17) : new Vector2(44, 36);
+        for (int y = 0; y < texture.height; y++)
+        for (int x = 0; x < texture.width; x++)
+        {
+            var point = new Vector2((x + .5f) / 2, (y + .5f) / 2);
+            var q = new Vector2(Mathf.Abs(point.x - width / 2f) - width / 2f + 7,
+                Mathf.Abs(point.y - height / 2f) - height / 2f + 7);
+            float edge = tab ? Mathf.Max(Mathf.Abs(point.y - 17) - 17, 14 - point.x - (17 - Mathf.Abs(point.y - 17)) * .83f)
+                : new Vector2(Mathf.Max(q.x, 0), Mathf.Max(q.y, 0)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0) - 7;
+            float ink = IconDistance(title, point - center);
+            Color color = Color.Lerp(new Color32(73, 49, 35, 250),
+                new Color32(250, 236, 208, 255), Mathf.Clamp01(1.5f - ink));
+            color.a *= Mathf.Clamp01(.5f - edge);
+            pixels[y * texture.width + x] = color;
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return texture;
+    }
+
+    static float IconDistance(string title, Vector2 point)
+    {
+        float Line(float x, float y, float endX, float endY)
+        {
+            var from = new Vector2(x, y);
+            var edge = new Vector2(endX, endY) - from;
+            return Vector2.Distance(point, from + edge * Mathf.Clamp01(Vector2.Dot(point - from, edge) / edge.sqrMagnitude));
+        }
+        if (title == "최종 추리")
+            return Mathf.Min(Mathf.Abs((point - new Vector2(-2, 3)).magnitude - 7), Line(3, -2, 10, -9));
+        if (title == "나가기")
+            return Mathf.Min(Mathf.Min(Line(-9,-9,-9,9), Line(-9,9,2,9)),
+                Mathf.Min(Mathf.Min(Line(2,9,2,-9), Line(-9,-9,2,-9)),
+                    Mathf.Min(Line(-3,0,11,0), Mathf.Min(Line(7,4,11,0), Line(7,-4,11,0)))));
+        if (title == "수집 증거")
+        {
+            point.x = Mathf.Abs(point.x);
+            return Mathf.Min(Mathf.Min(Line(0,-6,0,6), Line(0,6,9,8)),
+                Mathf.Min(Line(9,8,9,-4), Line(9,-4,0,-6)));
+        }
+        return Mathf.Min(Mathf.Min(Line(-8,-10,-8,10), Line(-8,10,8,10)),
+            Mathf.Min(Mathf.Min(Line(8,10,8,-10), Line(8,-10,-8,-10)),
+                Mathf.Min(Line(-4,4,4,4), Mathf.Min(Line(-4,0,4,0), Line(-4,-4,4,-4)))));
     }
 
     public void SetVisible(bool visible, bool touch, bool deductionOpen = false)
@@ -120,4 +170,13 @@ sealed class DeductionEntryUI
          (report != null && report.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(report, screenPosition)) ||
          (notebook != null && notebook.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(notebook, screenPosition)) ||
          RectTransformUtility.RectangleContainsScreenPoint(request, screenPosition));
+}
+
+sealed class DeductionIconTexture : MonoBehaviour
+{
+    internal Texture Texture;
+    void OnDestroy()
+    {
+        if (Texture) Destroy(Texture);
+    }
 }

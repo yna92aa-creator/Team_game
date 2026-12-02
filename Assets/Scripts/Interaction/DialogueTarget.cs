@@ -56,6 +56,7 @@ public class DialogueTarget : MonoBehaviour, IInteractable
         cam.SetParent(null, true);
         yield return Move(p0, r0, targetPos, targetRot);
         ShowUI();
+        DetectiveNotebook.RecordTestimony("testimony:" + name, speaker, line, c.GetComponent<Camera>());
         PlayDialogueSound();
         busy = false;
     }

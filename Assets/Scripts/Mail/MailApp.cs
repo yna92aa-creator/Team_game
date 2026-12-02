@@ -228,6 +228,9 @@ public partial class MailApp : MonoBehaviour
         AlignToLaptopScreen();
         ShowView(View.Inbox);
         yield return Fade(true);
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath && !DetectiveNotebook.HasDeviceRecord("device:laptop"))
+            DetectiveNotebook.Record("device:laptop", "노트북",
+                images: new Texture[] { Resources.Load<Texture2D>("OpeningCaseImages/NotebookLaptop") });
         busy = false;
         fadeRoutine = null;
     }
@@ -395,6 +398,10 @@ public partial class MailApp : MonoBehaviour
             kv.Value.icon.color = on ? Color.white : TextDark;
         }
         bool sent = v == View.Sent;
+        if (sent && WifiConnected && Online && mails.Exists(m => InView(m, v) &&
+            ((m.data.personName ?? "").Contains("별빛") || (m.data.subject ?? "").Contains("별빛") ||
+             (m.data.body ?? "").Contains("별빛"))))
+            DetectiveNotebook.DiscoverDeviceNote("laptop", 0);
         headerName.text = sent ? "받는 사람" : "보낸 사람";
         headerDate.text = sent ? "보낸 날짜 ▼" : "받은 날짜 ▼";
 
@@ -925,6 +932,11 @@ public partial class MailApp : MonoBehaviour
         pwField.textComponent = t; pwField.placeholder = p; pwField.targetGraphic = fImg;
         pwField.lineType = InputField.LineType.SingleLine;
         pwField.contentType = showPassword ? InputField.ContentType.Standard : InputField.ContentType.Password;
+        pwField.onValidateInput = (_, __, character) =>
+        {
+            char upper = character >= 'a' && character <= 'z' ? char.ToUpperInvariant(character) : character;
+            return (upper >= 'A' && upper <= 'Z') || (upper >= '0' && upper <= '9') ? upper : '\0';
+        };
         pwField.asteriskChar = '●';
         cy += 46f + 14f;
 
@@ -1144,6 +1156,8 @@ public partial class MailApp : MonoBehaviour
     {
         var texture = selected?.data.attachmentPreview;
         if (texture == null) return;
+        if (selected.data.personName?.Contains("이선호") == true)
+            DetectiveNotebook.DiscoverDeviceNote("laptop", 1);
 
         if (attachmentOverlay == null)
         {

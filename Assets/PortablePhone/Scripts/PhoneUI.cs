@@ -159,6 +159,14 @@ public partial class PhoneUI : MonoBehaviour
         // Older copies of the scene identify the bench phone by its wallpaper.
         benchGallery = showBenchGallery || wallpaperSprite == "wallpaper_cat";
         SetWallpaper(wallpaperSprite);
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == global::OpeningSequence.TeamGameScenePath)
+        {
+            if (wallpaperSprite == "wallpaper_cat")
+                global::DetectiveNotebook.Record("device:bench-phone", "한도현의 핸드폰", "연구실 앞 벤치에서 확인한 휴대폰.", new Texture[] { Resources.Load<Texture2D>("OpeningCaseImages/NotebookBenchPhone") });
+            else if (wallpaperSprite == "wallpaper_ocean")
+                global::DetectiveNotebook.Record("device:sofa-phone", "윤서하의 핸드폰",
+                    "휴게 공간에서 확인한 휴대폰.", new Texture[] { Resources.Load<Texture2D>("OpeningCaseImages/NotebookSofaPhone") });
+        }
         BuildApps(c.apps);
         browserStack.Clear();
 
@@ -570,6 +578,8 @@ public partial class PhoneUI : MonoBehaviour
     {
         var conv = content.conversations[index];
         conv.unread = 0;
+        if (benchGallery && conv.title == "아빠") global::DetectiveNotebook.DiscoverDeviceNote("phone", 0);
+        if (benchGallery && conv.title == "새온카드") global::DetectiveNotebook.DiscoverDeviceNote("phone", 1);
         threadTitle.text = ChatTitle(conv);
         global::DetectiveNotebook.Record($"portable-chat:{index}:{threadTitle.text}", $"휴대폰 대화 · {threadTitle.text}",
             string.Join("\n\n", conv.messages.Select(m => $"{m.date} {m.time} {m.sender}\n{m.text}".Trim())));

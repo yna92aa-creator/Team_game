@@ -12,6 +12,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         internal string details;
         internal Texture[] images;
         internal Action reopen;
+        internal bool testimony, placeholder;
     }
 
     static readonly Dictionary<string, Dictionary<string, Evidence>> cases = new();
@@ -37,7 +38,39 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         closedFrame = -1;
     }
 
-    internal static void Record(string id, string title, string details = null, Texture[] images = null, Action reopen = null)
+    internal static void RecordTestimony(string id, string speaker, string line, Camera camera)
+    {
+        string path = SceneManager.GetActiveScene().path;
+        if (!IsCase(path) || string.IsNullOrWhiteSpace(line) ||
+            (cases.TryGetValue(path, out var entries) && entries.ContainsKey(id))) return;
+        if (path == OpeningSequence.TeamGameScenePath)
+        {
+            string resource = speaker == "한도현" ? "NotebookHanDohyeon" :
+                speaker == "윤서하" ? "NotebookYunSeoha" : null;
+            if (resource != null)
+            {
+                var photo = Resources.Load<Texture2D>("OpeningCaseImages/" + resource);
+                if (photo)
+                {
+                    Record(id, speaker, line, new Texture[] { photo }, testimony: true);
+                    return;
+                }
+            }
+        }
+        var portrait = RenderTexture.GetTemporary(320, 240, 24);
+        try
+        {
+            var request = new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest
+                { destination = portrait };
+            bool supported = camera && UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(camera, request);
+            if (supported)
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
+            Record(id, speaker, line, supported ? new Texture[] { portrait } : null, testimony: true);
+        }
+        finally { RenderTexture.ReleaseTemporary(portrait); }
+    }
+
+    internal static void Record(string id, string title, string details = null, Texture[] images = null, Action reopen = null, bool testimony = false)
     {
         string path = SceneManager.GetActiveScene().path;
         if (!IsCase(path) || string.IsNullOrWhiteSpace(title)) return;
@@ -62,7 +95,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
                 finally { RenderTexture.active = previous; }
             }
         }
-        entries.Add(id, new Evidence { title = title, details = details, images = images, reopen = reopen });
+        entries.Add(id, new Evidence { title = title, details = details, images = images, reopen = reopen, testimony = testimony });
     }
 
     internal void Open()
@@ -78,6 +111,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         view.SetActive(true);
+        testimonyPage = false;
         ShowList();
     }
 
@@ -107,145 +141,287 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         }
     }
 
+    const string NotebookTitle = "<탐정노트 - 수집한 증거>";
+    const string TestimonyTitle = "<용의자의 증언>";
+    static readonly (string Id, string Title)[] ProfessorSlots =
+    {
+        ("photo:Desk_Calendar", "달력"), ("photo:Photo_Frame", "사진"),
+        ("photo:Open_CCTV", "CCTV(1)"), ("photo:Hall_CCTV", "CCTV(2)"),
+        ("photo:Corridor_Board", "게시판"), ("photo:Newspaper Interaction", "신문"),
+        ("photo:Drawer2_Manuscript", "원고지"), ("photo:Shining_Sea_Book", "책"),
+        ("photo:EcoBag", "소지품"), ("photo:WiFi_Sign", "와이파이 안내문"),
+        ("device:laptop", "노트북"), ("device:bench-phone", "한도현의 핸드폰"),
+        ("device:sofa-phone", "윤서하의 핸드폰")
+    };
+    RectTransform leftCards, rightCards, statements;
+    GameObject spread, nextPage, previousPage, testimonyHeading;
+    ScrollRect leftScroll, rightScroll, statementScroll;
+    bool testimonyPage;
+    List<Evidence> overflowEvidence = new();
+
     void ShowList()
     {
-        ClearRows();
-        heading.text = "탐정노트 · 수집 증거";
+        heading.text = NotebookTitle;
+        heading.gameObject.SetActive(!testimonyPage);
+        testimonyHeading.SetActive(testimonyPage);
         back.SetActive(false);
-        var hintRow = DeductionSubmissionUI.Box("Clue hint", rows, 0, 0, 1, 1, new Color32(207, 175, 132, 255));
-        hintRow.gameObject.AddComponent<LayoutElement>().minHeight = 48f;
-        var hintButton = hintRow.gameObject.AddComponent<Button>();
-        DeductionSubmissionUI.StyleControl(hintButton, hintRow.GetComponent<Image>());
-        AddLabel(hintRow, "아직 못 찾은 단서 힌트", 19).alignment = TextAnchor.MiddleCenter;
-        hintButton.onClick.AddListener(ShowHint);
+        scroll.gameObject.SetActive(false);
+        spread.SetActive(true);
+        leftScroll.gameObject.SetActive(!testimonyPage || gameObject.scene.path == OpeningSequence.TeamGameScenePath);
+        rightScroll.gameObject.SetActive(!testimonyPage);
+        statementScroll.gameObject.SetActive(testimonyPage);
+        nextPage.SetActive(!testimonyPage);
+        previousPage.SetActive(testimonyPage);
+        ClearChildren(leftCards);
+        ClearChildren(rightCards);
+        ClearChildren(statements);
 
         cases.TryGetValue(gameObject.scene.path, out var entries);
-        if (entries == null || entries.Count == 0)
-            AddLabel(rows, "아직 수집한 증거가 없습니다.", 19);
-        else
-            foreach (var evidence in entries.Values)
+        var records = new List<Evidence>();
+        bool professor = gameObject.scene.path == OpeningSequence.TeamGameScenePath;
+        if (!testimonyPage && professor)
+        {
+            foreach (var slot in ProfessorSlots)
             {
-                var row = DeductionSubmissionUI.Box("Evidence", rows, 0, 0, 1, 1, new Color32(238, 215, 181, 255));
-                row.gameObject.AddComponent<LayoutElement>().minHeight = 44f;
-                var button = row.gameObject.AddComponent<Button>();
-                DeductionSubmissionUI.StyleControl(button, row.GetComponent<Image>());
-                var label = AddLabel(row, evidence.title, 19);
-                label.rectTransform.offsetMin = new Vector2(12, 4);
-                label.rectTransform.offsetMax = new Vector2(-12, -4);
-                button.onClick.AddListener(() => ShowEvidence(evidence));
+                Evidence item = null;
+                if (entries != null && !entries.TryGetValue(slot.Id, out item) && slot.Title == "게시판")
+                    entries.TryGetValue("inspect:Corridor_Board", out item);
+                records.Add(item == null ? new Evidence { title = "??", placeholder = true } :
+                    new Evidence { title = slot.Title, images = item.images, details = item.details, reopen = item.reopen });
             }
-        ResetScroll();
-    }
+        }
+        if (entries != null)
+            foreach (var pair in entries)
+            {
+                if (pair.Key.StartsWith("device-note:", StringComparison.Ordinal) ||
+                    (professor && (pair.Key.StartsWith("mail:", StringComparison.Ordinal) ||
+                        pair.Key.StartsWith("portable-chat:", StringComparison.Ordinal))))
+                    continue;
+                var item = pair.Value;
+                if (item.testimony != testimonyPage) continue;
+                if (!testimonyPage && professor && (pair.Key == "inspect:Corridor_Board" ||
+                    Array.Exists(ProfessorSlots, slot => slot.Id == pair.Key))) continue;
+                records.Add(item);
+            }
 
-    void ShowHint()
-    {
-        ClearRows();
-        heading.text = "아직 못 찾은 단서 힌트";
-        back.SetActive(true);
-        AddLabel(rows, FindNearestClue(), 22).alignment = TextAnchor.UpperLeft;
-        ResetScroll();
-    }
-
-    string FindNearestClue()
-    {
-        Scene scene = gameObject.scene;
-        cases.TryGetValue(scene.path, out var entries);
-        var detective = FirstPersonDetective.Instance;
-        var walker = FindAnyObjectByType<FirstPersonWalker>();
-        var camera = Camera.main;
-        Vector3 position = detective && detective.gameObject.scene == scene ? detective.transform.position :
-            walker && walker.gameObject.scene == scene ? walker.transform.position :
-            camera ? camera.transform.position : transform.position;
-        float nearest = float.PositiveInfinity;
-        string message = "이 사건에서 더 안내할 수 있는 미수집 단서가 없습니다.";
-        var passage = FindAnyObjectByType<RoomPassage>();
-        string Place(Component target, string fallback)
+        const int cardsPerSpread = 12;
+        if (professor)
         {
-            return scene.path == FirstPersonDetective.RadioScenePath && passage
-                ? passage.ClueLocation(target.transform) : fallback;
+            if (testimonyPage)
+                DrawCards(leftCards, overflowEvidence, 0, overflowEvidence.Count);
+            else
+            {
+                int firstCount = Mathf.Min(cardsPerSpread, records.Count);
+                DrawCards(leftCards, records, 0, Mathf.Min(6, firstCount));
+                DrawCards(rightCards, records, Mathf.Min(6, firstCount), firstCount);
+            }
+        }
+        else if (!testimonyPage)
+        {
+            int split = (records.Count + 1) / 2;
+            DrawCards(leftCards, records, 0, split);
+            DrawCards(rightCards, records, split, records.Count);
         }
 
-        bool Collected(string id) => id != null && entries?.ContainsKey(id) == true;
-
-        void Consider(Component target, string id, Vector3 cluePosition, string location, string description)
+        if (testimonyPage)
         {
-            if (!target || !target.gameObject.activeInHierarchy || target.gameObject.scene != scene ||
-                Collected(id) || string.IsNullOrWhiteSpace(description)) return;
-            float distance = (cluePosition - position).sqrMagnitude;
-            if (distance >= nearest) return;
-            nearest = distance;
-            message = $"{location}에 {description} 있을 것 같다.";
+            if (records.Count == 0)
+                AddLabel(statements, "아직 들은 증언이 없습니다.", 17).alignment = TextAnchor.UpperLeft;
+            for (int i = 0; i < records.Count; i++)
+                AddCard(statements, records[i], i % 2, 2, i / 2, 124);
+            statements.sizeDelta = new Vector2(0, Mathf.Max(30, ((records.Count + 1) / 2) * 124));
+        }
+        else
+        {
+            if (records.Count == 0)
+                AddLabel(leftCards, "아직 수집한 증거가 없습니다.", 17).alignment = TextAnchor.UpperLeft;
+            overflowEvidence = professor && records.Count > cardsPerSpread
+                ? records.GetRange(cardsPerSpread, records.Count - cardsPerSpread) : new List<Evidence>();
         }
 
-        foreach (var target in FindObjectsByType<DocumentClickTarget>())
+        Canvas.ForceUpdateCanvases();
+        foreach (var page in new[] { leftScroll, rightScroll, statementScroll })
         {
-            var (location, description) = DocumentHint(target.docId);
-            Consider(target, "document:" + target.docId, target.transform.position,
-                location ?? Place(target, "현장"), description);
+            page.StopMovement();
+            page.verticalNormalizedPosition = 1f;
         }
-        foreach (var target in FindObjectsByType<RFIDUsbTarget>())
-            if (!RFIDUsbTarget.IsTaken(target.readerIndex))
-                Consider(target, "rfid:" + target.readerIndex, target.transform.position,
-                    target.Info.place + " 출입문 옆 리더기", "출입 기록 USB가");
-        foreach (var target in FindObjectsByType<PCClickTarget>())
-            for (int i = 0; i < RFIDUsbTarget.Readers.Length; i++)
-                if (RFIDUsbTarget.IsPluggedIn(i, target))
-                    Consider(target, "rfid-log:" + i, target.transform.position,
-                        Place(target, "현장") + " 컴퓨터", "USB에 담긴 출입 기록이");
-        foreach (var target in FindObjectsByType<PhotoZoom>())
-            if (target.photo || target.IsWetHandkerchief)
-                Consider(target, "zoom:" + target.name, target.transform.position, Place(target, "현장"),
-                    target.IsWetHandkerchief ? "자세히 살펴볼 만한 손수건이" :
-                    target.IsOnAirSign ? "방송 상태를 알려주는 표시등이" : "자세히 볼 만한 사진이");
-        foreach (var target in FindObjectsByType<PhotoViewer>())
-            Consider(target, "photo:" + target.name, target.transform.position, target.HintPlace, target.HintDescription);
-        foreach (var target in FindObjectsByType<InspectTarget>())
-            Consider(target, "inspect:" + target.name, target.transform.position, "게시판", "확인해 볼 만한 공지가");
-        foreach (var target in FindObjectsByType<PhoneClickTarget>())
-            if (target.gameObject.scene == scene && target.HasUncollectedConversation(Collected))
-                Consider(target, null, target.InteractionPoint, Place(target, "현장") + " 휴대폰", "아직 읽지 않은 대화가");
-        foreach (var target in FindObjectsByType<PortablePhone.PortablePhoneTarget>())
-            if (target.gameObject.scene == scene && target.HasUncollectedConversation(Collected))
-                Consider(target, null, target.transform.position, "현장의 휴대폰", "아직 읽지 않은 대화가");
-        foreach (var target in FindObjectsByType<LaptopMailOpener>())
-            if (target.gameObject.scene == scene && target.App && target.App.HasUncollectedMail(Collected))
-                Consider(target, null, target.transform.position, "노트북 메일함", "확인해 볼 만한 메일이");
-        foreach (var target in FindObjectsByType<HotelGymClue>())
-            Consider(target, target.NotebookId, target.PromptPosition(target.transform.position),
-                "카페 안", $"살펴볼 만한 물건({target.NotebookTitle})이");
-        foreach (var target in FindObjectsByType<HotelGymEvidence>())
-            if (target.LipstickHintTarget is { } lipstick && lipstick)
-                Consider(lipstick, "gym:lipstick", lipstick.bounds.center, "카페 바닥", "떨어진 물건이");
-        return message;
     }
 
-    static (string location, string description) DocumentHint(string id) => id switch
+    void DrawCards(RectTransform page, List<Evidence> records, int start, int end)
     {
-        DocumentViewer.Receipt => ("원형 테이블 위", "배달 시간을 확인할 영수증이"),
-        DocumentViewer.Contract => ("오승재의 첫 번째 서랍", "계약 관련 서류가"),
-        DocumentViewer.Approval => ("오승재의 두 번째 서랍", "결재 관련 서류가"),
-        DocumentViewer.Resignation => ("오승재의 세 번째 서랍", "인사 관련 서류가"),
-        DocumentViewer.WriterResignation => (null, "메인 작가의 사직서가"),
-        DocumentViewer.TodayCueSheet => ("양명진의 책상 위", "오늘 방송 순서를 적은 큐시트가"),
-        DocumentViewer.OldCueSheet => ("양명진의 두 번째 서랍", "이전 방송의 큐시트가"),
-        DocumentViewer.StoreReceipt => ("양명진의 휴지통 안", "구매 내역을 확인할 종이가"),
-        DocumentViewer.BusinessCards => ("양명진의 첫 번째 서랍", "연락처를 확인할 명함이"),
-        DocumentViewer.SoheuiScript => ("문소희의 서랍", "방송 클로징 원고가"),
-        DocumentViewer.SubDJTermination => ("구석방 짐 상자 위", "계약 관련 통보서가"),
-        DocumentViewer.SubDJBadge => ("구석방", "신분을 확인할 방문증이"),
-        DocumentViewer.SubDJCamera => ("구석방", "사진이 든 카메라가"),
-        DocumentViewer.SubDJNotebook => ("구석방", "기획 내용을 적은 노트가"),
-        DocumentViewer.SubDJCueSheets => ("구석방 문 밑", "방송 기록을 확인할 큐시트가"),
-        DocumentViewer.SubDJDoorNotice => ("구석방 문 바깥", "출입 관련 안내문이"),
-        DocumentViewer.StudioBrokenUSB => ("라디오룸 시신 옆 바닥", "부서진 물건이"),
-        DocumentViewer.StudioBroadcastChecklist => (null, "방송 준비 작업을 적은 체크리스트가"),
-        DocumentViewer.StudioScrapbook => (null, "지난 방송을 정리한 스크랩북이"),
-        DocumentViewer.StudioListenerReport => (null, "청취자 반응을 정리한 보고서가"),
-        DocumentViewer.StudioArchive0520 => (null, "5월 20일 방송 기록이"),
-        DocumentViewer.WritersWhiteboard => ("화이트보드", "방송 진행표가"),
-        DocumentViewer.WritersBinders => ("수납장", "문서 바인더가"),
-        _ => (null, null)
+        for (int i = start; i < end; i++)
+        {
+            int index = i - start;
+            AddCard(page, records[i], index % 3, 3, index / 3, 116);
+        }
+        page.sizeDelta = new Vector2(0, Mathf.Max(30, ((end - start + 2) / 3) * 116));
+    }
+
+    GameObject MakePageTurn(RectTransform parent, bool forward)
+    {
+        float left = forward ? .83f : .045f;
+        float right = forward ? .97f : .20f;
+        var area = DeductionSubmissionUI.Box("Page turn", parent, left, .045f, right, .145f, Color.clear);
+        var label = AddLabel(area, forward ? "다음 장  ›" : "‹  이전 장", 16);
+        label.alignment = forward ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+        var button = area.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(() =>
+        {
+            testimonyPage = forward;
+            ShowList();
+        });
+        return area.gameObject;
+    }
+
+    static void ClearChildren(RectTransform parent)
+    {
+        foreach (Transform child in parent)
+        {
+            child.gameObject.SetActive(false);
+            Destroy(child.gameObject);
+        }
+    }
+
+    void AddCard(RectTransform page, Evidence evidence, int column, int columns, int row, float height)
+    {
+        var card = DeductionSubmissionUI.FramedBox("Evidence card", page, (column + .04f) / columns, 1,
+            (column + .96f) / columns, 1, new Color32(252, 240, 211, 255), new Color32(178, 150, 110, 255));
+        card.offsetMin = new Vector2(0, -(row + 1) * height + 8);
+        card.offsetMax = new Vector2(0, -row * height);
+        var button = card.gameObject.AddComponent<Button>();
+        DeductionSubmissionUI.StyleControl(button, card.GetComponent<Image>());
+        button.interactable = !evidence.placeholder;
+        button.onClick.AddListener(() => ShowEvidence(evidence));
+        var mat = DeductionSubmissionUI.Box("Photo mat", card, .06f, .30f, .94f, .94f, new Color32(224, 205, 171, 255));
+        mat.GetComponent<Image>().raycastTarget = false;
+        Texture thumbnail = null;
+        if (evidence.images != null)
+            foreach (var texture in evidence.images)
+                if (texture) { thumbnail = texture; break; }
+        if (thumbnail)
+        {
+            var photo = DeductionSubmissionUI.Rect("Thumbnail", mat, 0, 0, 1, 1);
+            var image = photo.gameObject.AddComponent<RawImage>();
+            SetNotebookPhoto(image, thumbnail);
+            image.raycastTarget = false;
+            var fit = photo.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            fit.aspectRatio = (float)thumbnail.width / thumbnail.height;
+        }
+        else
+            AddLabel(mat, evidence.placeholder ? "?" : evidence.testimony ? "증언" : "기록", evidence.placeholder ? 32 : 16).alignment = TextAnchor.MiddleCenter;
+        var caption = AddLabel(DeductionSubmissionUI.Rect("Caption", card, .04f, .01f, .96f, .29f),
+            evidence.title, 15);
+        caption.alignment = TextAnchor.MiddleCenter;
+        caption.resizeTextForBestFit = true;
+        caption.resizeTextMinSize = 10;
+        caption.resizeTextMaxSize = 15;
+    }
+
+    void ShowDetailPage()
+    {
+        spread.SetActive(false);
+        scroll.gameObject.SetActive(true);
+    }
+
+    static ScrollRect MakePageScroll(RectTransform panel, string name, float x0, float y0, float x1, float y1,
+        out RectTransform content)
+    {
+        var viewport = DeductionSubmissionUI.Box(name, panel, x0, y0, x1, y1, Color.clear);
+        viewport.gameObject.AddComponent<RectMask2D>();
+        var page = viewport.gameObject.AddComponent<ScrollRect>();
+        page.viewport = viewport;
+        page.horizontal = false;
+        page.movementType = ScrollRect.MovementType.Clamped;
+        content = DeductionSubmissionUI.Rect("Cards", viewport, 0, 1, 1, 1);
+        content.pivot = new Vector2(.5f, 1f);
+        page.content = content;
+        return page;
+    }
+
+    static readonly (string Title, string Detail)[] PhoneNotes =
+    {
+        ("아빠와의 문자내역", "오후 7시쯤 주고받은 문자로 볼 때, 한도현은 그 무렵 아버지를 만난 듯하다."),
+        ("새온카드 결제내역", "오후 9시 45분, 24시 편의점 수원역점에서 결제한 기록이 남아 있다."),
+        ("서울역 셀카", "9월 29일, 한도현이 서울역에서 찍은 셀카다."),
+        ("QR코드", "이 QR코드로 한도현의 KTX 승차권을 확인할 수 있다.")
     };
+    static readonly (string Title, string Detail)[] LaptopNotes =
+    {
+        ("별빛 출판사와의 약속", "보낸 메일에는 9월 29일 오후 7시, 별빛출판사 계약 담당자와 만나기로 한 약속이 적혀 있다."),
+        ("한지석의 유언장", "유언장에는 한도현이 상속인으로 지정되어 있다."),
+        ("윤서하와의 대화", "윤서하가 여러 번 연락했지만, 대화 기록에 한지석의 답장은 없다."),
+        ("새온은행 알림내역", "은행 알림을 보면 한지석이 한도현의 대출을 대신 상환한 듯하다.")
+    };
+
+    internal static bool HasDeviceRecord(string id) =>
+        cases.TryGetValue(SceneManager.GetActiveScene().path, out var entries) && entries.ContainsKey(id);
+
+    internal static void DiscoverDeviceNote(string device, int index)
+    {
+        if (SceneManager.GetActiveScene().path == OpeningSequence.TeamGameScenePath)
+            Record("device-note:" + device + ":" + index, "확인한 단서");
+    }
+
+    void AddDeviceNotes(string device)
+    {
+        bool laptop = device == "노트북";
+        if (laptop && !MailApp.WifiConnected)
+            AddLabel(rows, "와이파이 연결이 필요할 것 같다.", 18);
+        cases.TryGetValue(gameObject.scene.path, out var entries);
+        var notes = laptop ? LaptopNotes : PhoneNotes;
+        for (int i = 0; i < notes.Length; i++)
+        {
+            bool unlocked = entries?.ContainsKey("device-note:" + (laptop ? "laptop" : "phone") + ":" + i) == true;
+            var box = DeductionSubmissionUI.FramedBox("Device note", rows, 0, 0, 1, 1,
+                new Color32(250, 237, 207, 255), new Color32(174, 144, 104, 255));
+            box.gameObject.AddComponent<LayoutElement>().preferredHeight = unlocked ? 95f : 44f;
+            var font = Resources.Load<Font>("Fonts/April16Promise");
+            if (!unlocked)
+            {
+                var unknown = AddLabel(box, "??", 17);
+                unknown.font = font ? font : unknown.font;
+                unknown.alignment = TextAnchor.MiddleCenter;
+                continue;
+            }
+
+            var title = AddLabel(DeductionSubmissionUI.Rect("Note title", box, .025f, .59f, .975f, .89f),
+                notes[i].Title, 19);
+            title.font = font ? font : title.font;
+            title.fontStyle = FontStyle.Bold;
+            var body = AddLabel(DeductionSubmissionUI.Rect("Note body", box, .025f, .10f, .975f, .52f),
+                notes[i].Detail, 17);
+            body.font = font ? font : body.font;
+            body.alignment = TextAnchor.UpperLeft;
+            body.resizeTextForBestFit = true;
+            body.resizeTextMinSize = 13;
+            body.resizeTextMaxSize = 17;
+        }
+    }
+
+    static void SetNotebookPhoto(RawImage image, Texture texture)
+    {
+        bool phone = texture.name is "NotebookBenchPhone" or "NotebookSofaPhone";
+        if (!phone)
+        {
+            image.texture = texture;
+            return;
+        }
+
+        var mask = Resources.Load<Texture2D>("OpeningCaseImages/NotebookPhoneMask");
+        if (!mask)
+        {
+            image.texture = texture;
+            return;
+        }
+        image.texture = mask;
+        image.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+        var photo = DeductionSubmissionUI.Rect("Clipped device photo", image.rectTransform, 0, 0, 1, 1)
+            .gameObject.AddComponent<RawImage>();
+        photo.texture = texture;
+        photo.raycastTarget = false;
+    }
 
     void ShowEvidence(Evidence evidence)
     {
@@ -256,9 +432,12 @@ internal sealed class DetectiveNotebook : MonoBehaviour
             return;
         }
         ClearRows();
+        ShowDetailPage();
+        heading.gameObject.SetActive(true);
         heading.text = evidence.title;
         back.SetActive(true);
-        if (!string.IsNullOrEmpty(evidence.details))
+        bool device = evidence.title == "노트북" || evidence.title == "한도현의 핸드폰";
+        if (!device && !string.IsNullOrEmpty(evidence.details))
             AddLabel(rows, evidence.details, 19).alignment = TextAnchor.UpperLeft;
         if (evidence.images != null)
             foreach (var texture in evidence.images)
@@ -266,21 +445,29 @@ internal sealed class DetectiveNotebook : MonoBehaviour
                 if (!texture) continue;
                 var frame = DeductionSubmissionUI.Rect("Evidence image", rows, 0, 0, 1, 1);
                 float availableWidth = scroll.viewport.rect.width - 32f;
-                float height = Mathf.Min(scroll.viewport.rect.height * .85f, availableWidth * texture.height / texture.width);
+                float height = Mathf.Min(scroll.viewport.rect.height * (device ? .55f : .85f), availableWidth * texture.height / texture.width);
                 frame.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
                 var image = DeductionSubmissionUI.Rect("Image", frame, 0, 0, 1, 1);
                 var graphic = image.gameObject.AddComponent<RawImage>();
-                graphic.texture = texture;
+                SetNotebookPhoto(graphic, texture);
                 graphic.raycastTarget = false;
                 var aspect = image.gameObject.AddComponent<AspectRatioFitter>();
                 aspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
                 aspect.aspectRatio = (float)texture.width / texture.height;
             }
+        if (device)
+        {
+            var name = AddLabel(rows, evidence.title, 22);
+            name.alignment = TextAnchor.MiddleCenter;
+            name.fontStyle = FontStyle.Bold;
+            AddDeviceNotes(evidence.title);
+        }
         ResetScroll();
     }
 
     void ResetScroll()
     {
+        LayoutRebuilder.ForceRebuildLayoutImmediate(rows);
         Canvas.ForceUpdateCanvases();
         scroll.StopMovement();
         scroll.verticalNormalizedPosition = 1f;
@@ -297,25 +484,53 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         var scaler = view.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(960, 540);
-        scaler.matchWidthOrHeight = 0f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         DeductionSubmissionUI.Box("Backdrop", view.transform, 0, 0, 1, 1, new Color(0f, 0f, 0f, .72f));
-        var panel = DeductionSubmissionUI.FramedBox("Notebook", view.transform, .1f, .12f, .9f, .88f,
-            new Color32(254, 244, 222, 255), new Color32(128, 93, 67, 255));
+        var panel = DeductionSubmissionUI.FramedBox("Notebook", view.transform, .05f, .07f, .95f, .93f,
+            new Color32(99, 67, 49, 255), new Color32(67, 45, 36, 255));
 
-        var header = DeductionSubmissionUI.Rect("Header", panel, .06f, .80f, .64f, .97f);
+        DeductionSubmissionUI.FramedBox("Left paper", panel, .018f, .028f, .499f, .972f,
+            new Color32(239, 218, 179, 255), new Color32(176, 141, 101, 255));
+        var rightPaper = DeductionSubmissionUI.FramedBox("Right paper", panel, .501f, .028f, .982f, .972f,
+            new Color32(245, 225, 191, 255), new Color32(176, 141, 101, 255));
+        DeductionSubmissionUI.Box("Spine shadow", panel, .493f, .035f, .507f, .965f, new Color32(111, 78, 52, 85));
+        var spreadRect = DeductionSubmissionUI.Rect("Open spread", panel, 0, 0, 1, 1);
+        spread = spreadRect.gameObject;
+        leftScroll = MakePageScroll(spreadRect, "Left evidence", .052f, .16f, .47f, .76f, out leftCards);
+        rightScroll = MakePageScroll(spreadRect, "Right evidence", .533f, .16f, .95f, .76f, out rightCards);
+        statementScroll = MakePageScroll(spreadRect, "Testimony", .533f, .16f, .95f, .76f, out statements);
+        var title = DeductionSubmissionUI.Rect("Testimony title", spreadRect, .535f, .79f, .83f, .96f);
+        AddLabel(title, TestimonyTitle, 24).fontStyle = FontStyle.Bold;
+        testimonyHeading = title.gameObject;
+        nextPage = MakePageTurn(spreadRect, true);
+        previousPage = MakePageTurn(spreadRect, false);
+
+        for (int i = 0; i < 2; i++)
+        {
+            float top = .92f - i * .074f;
+            var tab = DeductionSubmissionUI.Box("Yellow bookmark", rightPaper, 1f, top - .047f, 1.105f, top,
+                new Color32(226, 172, 49, 255));
+            tab.GetComponent<Image>().raycastTarget = false;
+            DeductionSubmissionUI.Box("Paper highlight", tab, .05f, .23f, .92f, .94f,
+                new Color32(250, 204, 78, 255)).GetComponent<Image>().raycastTarget = false;
+            DeductionSubmissionUI.Box("Fold", tab, 0, 0, .15f, 1,
+                new Color32(194, 141, 39, 255)).GetComponent<Image>().raycastTarget = false;
+        }
+
+        var header = DeductionSubmissionUI.Rect("Header", panel, .055f, .79f, .48f, .96f);
         heading = AddLabel(header, "", 26);
         heading.fontStyle = FontStyle.Bold;
         heading.resizeTextForBestFit = true;
         heading.resizeTextMinSize = 14;
         heading.resizeTextMaxSize = 26;
-        var backRect = DeductionSubmissionUI.Box("Back", panel, .65f, .82f, .79f, .95f, new Color32(221, 192, 153, 255));
+        var backRect = DeductionSubmissionUI.Box("Back", panel, .72f, .84f, .825f, .94f, new Color32(221, 192, 153, 255));
         back = backRect.gameObject;
         var backButton = back.AddComponent<Button>();
         DeductionSubmissionUI.StyleControl(backButton, back.GetComponent<Image>());
         AddLabel(backRect, "목록", 19).alignment = TextAnchor.MiddleCenter;
         backButton.onClick.AddListener(ShowList);
-        var close = DeductionSubmissionUI.Box("Close", panel, .80f, .82f, .94f, .95f, new Color32(221, 192, 153, 255));
+        var close = DeductionSubmissionUI.Box("Close", panel, .84f, .84f, .945f, .94f, new Color32(221, 192, 153, 255));
         var button = close.gameObject.AddComponent<Button>();
         DeductionSubmissionUI.StyleControl(button, close.GetComponent<Image>());
         AddLabel(close, "닫기", 19).alignment = TextAnchor.MiddleCenter;
@@ -326,6 +541,8 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         scroll = viewport.gameObject.AddComponent<ScrollRect>();
         scroll.viewport = viewport;
         scroll.horizontal = false;
+        scroll.scrollSensitivity = 42f;
+        viewport.GetComponent<Image>().raycastTarget = true;
         scroll.movementType = ScrollRect.MovementType.Clamped;
         rows = DeductionSubmissionUI.Rect("Rows", viewport, 0, 1, 1, 1);
         rows.pivot = new Vector2(.5f, 1f);
@@ -343,7 +560,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
     static Text AddLabel(RectTransform parent, string title, int size)
     {
         var label = DeductionSubmissionUI.Rect("Label", parent, 0, 0, 1, 1).gameObject.AddComponent<Text>();
-        label.font = GameFonts.Korean;
+        label.font = Resources.Load<Font>("Fonts/April16Promise") ?? GameFonts.Korean;
         label.text = title;
         label.fontSize = size;
         label.supportRichText = false;

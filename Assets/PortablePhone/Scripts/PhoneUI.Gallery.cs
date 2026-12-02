@@ -50,6 +50,8 @@ namespace PortablePhone
             FitGalleryImage(image, texture, 0f, 0f, size, size);
             Btn(tile, () =>
             {
+                if (benchGallery && resource == "StationSelfie") global::DetectiveNotebook.DiscoverDeviceNote("phone", 2);
+                if (benchGallery && resource == "TicketCheck") global::DetectiveNotebook.DiscoverDeviceNote("phone", 3);
                 galleryPhoto.texture = texture;
                 FitGalleryImage(galleryPhoto, texture, 18f, 193f, SW - 36f, NavY - 225f);
                 SetPage(galleryPhotoPage);

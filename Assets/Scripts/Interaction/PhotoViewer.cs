@@ -94,6 +94,12 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
             sourceDrawer.Interact();
             return;
         }
+        OpenPhoto();
+    }
+
+    void OpenPhoto()
+    {
+        if (!isActiveAndEnabled || IsShowing || busy || MailApp.IsOpen) return;
         if (isolatedFlat) photo = CaptureFlat();
         else if (captureFromCamera) photo = Capture();
         else if (photo == null) photo = FindPhoto();
@@ -427,6 +433,17 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
         }
     }
 
+    static System.Action ReopenNotebookPhoto(string objectName) => () =>
+    {
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        foreach (var viewer in FindObjectsByType<PhotoViewer>(FindObjectsSortMode.None))
+        {
+            if (viewer.name != objectName || viewer.gameObject.scene != scene) continue;
+            viewer.OpenPhoto();
+            return;
+        }
+    };
+
     public void Hide()
     {
         if (!IsShowing || busy || !root || !root.activeSelf) return;
@@ -443,7 +460,9 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
                 captureFromCamera || isolatedFlat ? "달력" :
                 inspectionMaterial != null ? "가방" :
                 allowDistantTap ? "벽 안내문" : "현장 사진";
-            DetectiveNotebook.Record("photo:" + name, title, images: new Texture[] { photo, secondPhoto });
+            DetectiveNotebook.Record("photo:" + name, title, images: new Texture[] { photo, secondPhoto },
+                reopen: overlapPhotos && secondPhoto && gameObject.scene.path == OpeningSequence.TeamGameScenePath
+                    ? ReopenNotebookPhoto(name) : null);
             LockPlayer(true);
             root.SetActive(true);
             folderTurn = 1f;   // show the folder already open, no cover or page-turn

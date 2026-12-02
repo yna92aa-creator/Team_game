@@ -278,6 +278,12 @@ public partial class MailApp
     void SelectConversation(int index)
     {
         selectedConversation = index;
+        if (WifiConnected && messengerWindow && messengerWindow.gameObject.activeInHierarchy)
+        {
+            string contact = Conversations[index].name;
+            if (contact == "윤서하 학생") DetectiveNotebook.DiscoverDeviceNote("laptop", 2);
+            if (contact == BankContact) DetectiveNotebook.DiscoverDeviceNote("laptop", 3);
+        }
         ClearHistoryError();
         RefreshMessenger();
     }
