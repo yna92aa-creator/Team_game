@@ -66,7 +66,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
     CanvasGroup group;
     RectTransform card, photoRt;
     RectTransform secondPhotoRt;
-    Behaviour lockedWalker;
+    FirstPersonWalker lockedWalker;
     Canvas lockedControls;
     bool busy;
     bool secondPhotoInFront;
@@ -423,7 +423,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
 
     public void Hide()
     {
-        if (!IsShowing || busy) return;
+        if (!IsShowing || busy || !root || !root.activeSelf) return;
         StartCoroutine(Show(false));
     }
 
@@ -459,8 +459,8 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
 
     void Update()
     {
-        if (!IsShowing || busy) return;
-        if (root != null && root.activeSelf) Layout();   // 화면 회전 등 크기가 바뀌어도 맞춤
+        if (!IsShowing || busy || !root || !root.activeSelf) return;
+        Layout();   // 화면 회전 등 크기가 바뀌어도 맞춤
 #if ENABLE_INPUT_SYSTEM
         var kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame) Hide();
@@ -482,7 +482,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
             var look = FindFirstObjectByType<TouchLookArea>();
             if (look != null) look.ConsumeDelta();
             if (lockedControls != null) lockedControls.enabled = true;
-            if (lockedWalker != null) lockedWalker.enabled = true;
+            if (lockedWalker != null) lockedWalker.ResumeAfterEvidence();
         }
     }
 

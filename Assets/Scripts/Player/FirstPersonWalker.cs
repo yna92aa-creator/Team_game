@@ -86,6 +86,14 @@ public class FirstPersonWalker : MonoBehaviour
 
     void OnEnable() => restoreMouseCapture = true;
 
+    internal void ResumeAfterEvidence()
+    {
+        enabled = true;
+        captureMouse = true;
+        restoreMouseCapture = true;
+        if (UsesDesktopMouse) SetMouseCapture(true);
+    }
+
     void OnDisable()
     {
         walkingThisFrame = false;
