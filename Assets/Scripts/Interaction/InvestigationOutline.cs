@@ -2,7 +2,7 @@ using UnityEngine;
 
 internal sealed class InvestigationOutline
 {
-    Material investigationOutline, investigationEdge, investigationMask;
+    Material investigationOutline, investigationMask;
     MaterialPropertyBlock investigationOffset;
 
     internal void Draw(Camera camera, Component item)
@@ -13,9 +13,7 @@ internal sealed class InvestigationOutline
             var shader = Resources.Load<Shader>("InvestigationOutline");
             if (!shader) return;
             investigationOutline = new Material(shader) { renderQueue = 2982 };
-            investigationOutline.SetColor("_OutlineTint", new Color32(255, 230, 70, 255));
-            investigationEdge = new Material(shader) { renderQueue = 2981 };
-            investigationEdge.SetColor("_OutlineTint", new Color32(22, 45, 74, 255));
+            investigationOutline.SetColor("_OutlineTint", new Color32(255, 205, 30, 255));
             investigationMask = new Material(shader) { renderQueue = 2980 };
             investigationMask.SetFloat("_ColorMask", 0);
             investigationMask.SetFloat("_StencilComp", (float)UnityEngine.Rendering.CompareFunction.Always);
@@ -81,9 +79,6 @@ internal sealed class InvestigationOutline
             {
                 float angle = direction * Mathf.PI / 4f;
                 var offset = new Vector4(Mathf.Cos(angle), Mathf.Sin(angle), 0, 0);
-                investigationOffset.SetVector("_PixelOffset", 3.3f * offset);
-                Graphics.DrawMesh(mesh, matrix, investigationEdge, layer, camera, i,
-                    investigationOffset, UnityEngine.Rendering.ShadowCastingMode.Off, false);
                 investigationOffset.SetVector("_PixelOffset", 2.2f * offset);
                 Graphics.DrawMesh(mesh, matrix, investigationOutline, layer, camera, i,
                     investigationOffset, UnityEngine.Rendering.ShadowCastingMode.Off, false);
@@ -97,8 +92,6 @@ internal sealed class InvestigationOutline
             Object.Destroy(investigationOutline);
         if (investigationMask)
             Object.Destroy(investigationMask);
-        if (investigationEdge)
-            Object.Destroy(investigationEdge);
     }
 
 }
