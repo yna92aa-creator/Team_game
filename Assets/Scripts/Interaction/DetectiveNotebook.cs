@@ -353,9 +353,12 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         for (int i = start; i < end; i++)
         {
             int index = i - start;
-            AddCard(page, records[i], index % 3, 3, index / 3, 134, 108);
+            if (NewCardStyle) AddCard(page, records[i], index % 3, 3, index / 3, 134, 108);
+            else AddCard(page, records[i], index % 3, 3, index / 3, 116);   // 02 라디오 사건은 원래 모양 그대로
         }
-        page.sizeDelta = new Vector2(0, Mathf.Max(30, ((end - start + 2) / 3) * 134 + CardTopRoom));
+        page.sizeDelta = NewCardStyle
+            ? new Vector2(0, Mathf.Max(30, ((end - start + 2) / 3) * 134 + CardTopRoom))
+            : new Vector2(0, Mathf.Max(30, ((end - start + 2) / 3) * 116));
     }
 
     GameObject MakePageTurn(RectTransform parent, bool forward)
@@ -388,12 +391,14 @@ internal sealed class DetectiveNotebook : MonoBehaviour
     }
 
     const float CardTopRoom = 14f;
+    // 새 카드 모양(폴라로이드·점선 칸·넓은 줄 간격)은 01·03 사건에만. 02 라디오 사건은 원래 모양.
+    bool NewCardStyle => gameObject.scene.path != FirstPersonDetective.RadioScenePath;
     static readonly Color32 PlaceholderInk = new Color32(170, 146, 112, 255);
 
     void AddCard(RectTransform page, Evidence evidence, int column, int columns, int row, float height, float cardHeight = -1)
     {
-        bool empty = evidence.placeholder;
-        bool polaroid = !empty && !evidence.testimony;
+        bool empty = evidence.placeholder && NewCardStyle;
+        bool polaroid = NewCardStyle && !evidence.placeholder && !evidence.testimony;
         RectTransform card;
         if (empty)
         {
@@ -453,7 +458,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         }
         else
         {
-            var mark = AddLabel(mat, empty ? "?" : evidence.testimony ? "증언" : "기록", empty ? 30 : 16);
+            var mark = AddLabel(mat, evidence.placeholder ? "?" : evidence.testimony ? "증언" : "기록", empty ? 30 : evidence.placeholder ? 32 : 16);
             mark.alignment = TextAnchor.MiddleCenter;
             if (empty) mark.color = PlaceholderInk;
         }
