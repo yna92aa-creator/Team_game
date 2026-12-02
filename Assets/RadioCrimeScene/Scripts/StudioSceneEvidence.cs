@@ -11,16 +11,20 @@ internal static class StudioSceneEvidence
 
     internal static void EnsureBodyMarker(Transform usb)
     {
-        if (usb.Find(MarkerName)) return;
+        EnsureBodyMarker(usb, usb.position + new Vector3(-.72f, .008f, .19f),
+            new Vector3(.84f, 0f, -.54f));
+    }
+
+    internal static void EnsureBodyMarker(Transform parent, Vector3 position, Vector3 direction, float tapeWidth = .044f)
+    {
+        if (parent.Find(MarkerName)) return;
 
         var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
         if (!shader) return;
 
         var tape = new GameObject(MarkerName, typeof(MeshFilter), typeof(MeshRenderer));
-        tape.transform.SetPositionAndRotation(
-            usb.position + new Vector3(-.72f, .008f, .19f),
-            Quaternion.LookRotation(new Vector3(.84f, 0f, -.54f)));
-        tape.transform.SetParent(usb, true);
+        tape.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
+        tape.transform.SetParent(parent, true);
 
         // 파손된 USB 옆 바닥에 노란 증거 테이프로 시신의 자세를 남긴다.
         Vector2[] outline =
@@ -40,7 +44,7 @@ internal static class StudioSceneEvidence
         {
             var start = outline[i];
             var end = outline[(i + 1) % outline.Length];
-            var perpendicular = Vector2.Perpendicular((end - start).normalized) * .022f;
+            var perpendicular = Vector2.Perpendicular((end - start).normalized) * (tapeWidth * .5f);
             int first = vertices.Count;
             foreach (var corner in new[] { start + perpendicular, end + perpendicular, end - perpendicular, start - perpendicular })
                 vertices.Add(new Vector3(corner.x, 0f, corner.y));

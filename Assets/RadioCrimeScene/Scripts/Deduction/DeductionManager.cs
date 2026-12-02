@@ -197,7 +197,7 @@ public sealed class DeductionManager : MonoBehaviour
         string error = "채점에 실패했습니다. 다시 제출하세요.";
         try
         {
-            pending = AICausalEvaluator.CreateQuiz(quizEndpoint, radio ? "rainy_night_radio_01" : "professor_murder_03", unresolved, quizTimeoutSeconds);
+            pending = AICausalEvaluator.CreateQuiz(quizEndpoint, quiz.GradingCaseId, unresolved, quizTimeoutSeconds);
             operation = pending.SendWebRequest();
         }
         catch (Exception)

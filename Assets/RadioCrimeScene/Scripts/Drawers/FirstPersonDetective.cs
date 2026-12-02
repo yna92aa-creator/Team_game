@@ -48,6 +48,8 @@ public class FirstPersonDetective : MonoBehaviour
 
     Camera _cam;
     CharacterController _cc;
+    DocumentClickTarget _trashContact;
+    DocumentClickTarget _previousTrashContact;
     float _yaw, _pitch, _verticalVelocity;
     Vector3 _spawnPos;
     float _spawnYaw;
@@ -545,6 +547,7 @@ public class FirstPersonDetective : MonoBehaviour
 
         if (locked && mouse != null) Look(mouse.delta.ReadValue());
         Move(kb);
+        if (!isActiveAndEnabled) return;
         RespawnIfFallen();
         Aim();
 
@@ -621,6 +624,7 @@ public class FirstPersonDetective : MonoBehaviour
             run |= kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
         }
         Move(Vector2.ClampMagnitude(input, 1f), run);
+        if (!isActiveAndEnabled) return;
         RespawnIfFallen();
         Aim();
 
@@ -671,10 +675,23 @@ public class FirstPersonDetective : MonoBehaviour
 
         Vector3 velocity = dir * (run ? runSpeed : walkSpeed) + Vector3.up * _verticalVelocity;
         Vector3 previousPosition = transform.position;
+        _trashContact = null;
         _cc.Move(velocity * Time.deltaTime);
         Vector3 displacement = transform.position - previousPosition;
         displacement.y = 0f;
         _walkingThisFrame = _cc.isGrounded && Vector3.Dot(displacement, dir) > .00001f;
+
+        var previousContact = _previousTrashContact;
+        _previousTrashContact = _trashContact;
+        if (_trashContact != null && _trashContact != previousContact && !AnyOpen && !AnyJustClosed)
+            _trashContact.Open();
+    }
+
+    void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        var target = hit.collider.GetComponentInParent<DocumentClickTarget>();
+        if (target != null && target.OpenOnPlayerContact)
+            _trashContact = target;
     }
 
     static bool ConfirmKeyDown()

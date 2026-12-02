@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 03 교수 살인사건(TeamGame) 배경음악. 씬이 열리면 Resources/TeamGameMusic 을 반복 재생한다.
+/// 호텔 헬스장과 교수 살인사건 씬에서 Resources/TeamGameMusic을 반복 재생한다.
 /// 씬에 따로 배치할 필요 없이 자동으로 붙는다.
 /// </summary>
 public sealed class TeamGameMusic : MonoBehaviour
@@ -19,8 +19,9 @@ public sealed class TeamGameMusic : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.path != OpeningSequence.TeamGameScenePath) return;
-        if (FindAnyObjectByType<TeamGameMusic>()) return;
+        if (scene.path != OpeningSequence.TeamGameScenePath && scene.path != OpeningSequence.HotelGymScenePath) return;
+        foreach (var music in FindObjectsByType<TeamGameMusic>(FindObjectsSortMode.None))
+            if (music.gameObject.scene == scene) return;
         var clip = Resources.Load<AudioClip>(ClipPath);
         if (!clip) return;
 

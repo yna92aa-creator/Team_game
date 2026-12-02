@@ -128,7 +128,8 @@ public partial class PhoneUI : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+        string scenePath = gameObject.scene.path;
+        if (scenePath == OpeningSequence.TeamGameScenePath || scenePath == OpeningSequence.HotelGymScenePath)
         {
             pickupClip = Resources.Load<AudioClip>("ItemPickup");
             inspectClip = Resources.Load<AudioClip>("PhoneInspectTap");

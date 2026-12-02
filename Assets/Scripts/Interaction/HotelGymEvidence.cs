@@ -123,36 +123,33 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
         Physics.SyncTransforms();
 
-        Vector3 outward = Vector3.ProjectOnPlane(entrance.position - floor.bounds.center, Vector3.up);
-        if (outward.sqrMagnitude < .01f) return;
+        if (!annex) return;
 
-        // Follow the facade normal, then move toward the annex for a wider view.
+        // Recover Blender's horizontal axes from the imported cafe landmarks.
+        Vector3 outward = Vector3.ProjectOnPlane(entrance.position - floor.bounds.center, Vector3.up);
         outward = Mathf.Abs(outward.x) > Mathf.Abs(outward.z)
             ? Vector3.right * Mathf.Sign(outward.x)
             : Vector3.forward * Mathf.Sign(outward.z);
-        Vector3 facadeTarget = entrance.position;
-        Vector3 side = Vector3.zero;
-        if (annex)
-        {
-            facadeTarget = Vector3.Lerp(entrance.position, annex.position, .35f);
-            Vector3 alongFacade = Vector3.ProjectOnPlane(annex.position - entrance.position, Vector3.up);
-            side = Vector3.ProjectOnPlane(alongFacade, outward).normalized;
-        }
+        Vector3 side = Vector3.ProjectOnPlane(
+            Vector3.ProjectOnPlane(annex.position - entrance.position, Vector3.up), outward).normalized;
+        Vector3 origin = entrance.position - outward * 2.4f + side * .3f;
+        origin.y = walkableGround.bounds.max.y;
 
-        Vector3 viewpoint = entrance.position + outward * 6f + side * 2.5f;
-        Bounds groundBounds = walkableGround.bounds;
-        for (int step = 0; step <= 4; step++)
-        {
-            Vector3 spawn = Vector3.Lerp(viewpoint, groundBounds.center, step * .25f);
-            var ray = new Ray(new Vector3(spawn.x, groundBounds.max.y + 2f, spawn.z), Vector3.down);
-            if (!walkableGround.Raycast(ray, out var hit, groundBounds.size.y + 4f)) continue;
+        StudioSceneEvidence.EnsureBodyMarker(cafe,
+            origin + outward * 3.58f + side * .35f + Vector3.up * .304f, side, .07f);
 
-            Vector3 facing = Vector3.ProjectOnPlane(facadeTarget - hit.point, Vector3.up);
-            walker.transform.SetPositionAndRotation(hit.point + Vector3.up * .05f, Quaternion.LookRotation(facing));
-            return;
-        }
-
-        Debug.LogWarning("No Ground_Walk surface was found at the hotel entrance viewpoint.", this);
+        // Match the close entrance framing used in the case polaroid.
+        Vector3 spawn = origin + outward * 10.47f + side * 5.55f;
+        Vector3 direction = -outward * .7884f - side * .6100f + Vector3.up * .0801f;
+        Vector3 approachEnd = origin + outward * 8f + side * 3.64f;
+        Vector3 approachDirection = (approachEnd - spawn).normalized;
+        var approach = new GameObject("Cafe entrance walkable approach", typeof(BoxCollider));
+        approach.transform.SetParent(cafe, true);
+        approach.transform.SetPositionAndRotation((spawn + approachEnd) * .5f - Vector3.up * .1f,
+            Quaternion.LookRotation(approachDirection));
+        var approachCollider = approach.GetComponent<BoxCollider>();
+        approachCollider.size = new Vector3(2.4f, .2f, Vector3.Distance(spawn, approachEnd) + 2f);
+        walker.SetEntryView(spawn + Vector3.up * .02f, direction, 1.38f, 28.25f, approachCollider);
     }
 
     static void AddDoor(Transform panel)
@@ -163,13 +160,18 @@ public sealed class HotelGymEvidence : MonoBehaviour
         panel.SetParent(hinge, true);
         var door = hinge.gameObject.AddComponent<HingedDoor>();
         if (panel.name == "StorageDoor")
+        {
             door.ReverseOpeningDirection();
+            door.SetOpeningSound("StorageRoomDoorOpen");
+        }
+        else
+            door.SetOpeningSound("RadioCaseDoorOpen");
     }
 
     void Start()
     {
         deduction = GetComponent<DeductionManager>() ?? gameObject.AddComponent<DeductionManager>();
-        caseMenu = new DeductionEntryUI(transform, ToggleDeduction, null, OpenCaseBriefings);
+        caseMenu = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseBriefings);
         TeamGameSoundSettings.BuildForEpisode(this, () => !EvidenceOpen && !deduction.IsOpen);
         walker.IsOverSceneMenu = caseMenu.Contains;
     }
@@ -189,6 +191,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void BeginViewing()
     {
+        FirstPersonDetective.PlayInteractionSound("ItemPickup");
         showFloorPrompt = false;
         caseMenu.SetVisible(false, false);
         openedAt = Time.unscaledTime;
@@ -312,7 +315,10 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void OnFloorTap(Vector2 screenPosition)
     {
-        if (FirstPersonWalker.UsesDesktopMouse || EvidenceOpen || menuPaused || !lipstick) return;
+        if (FirstPersonWalker.UsesDesktopMouse || EvidenceOpen || menuPaused || !lipstick ||
+            PortablePhone.PhoneUI.IsOpen || PortablePhone.PhoneUI.JustClosed ||
+            TeamGameSoundSettings.IsOpen || TeamGameSoundSettings.Contains(screenPosition) ||
+            caseMenu?.Contains(screenPosition) == true) return;
         Camera camera = Camera.main;
         if (camera && PointsAtFloorClues(camera.ScreenPointToRay(screenPosition))) OpenFloorShot();
     }
@@ -329,7 +335,8 @@ public sealed class HotelGymEvidence : MonoBehaviour
         Vector2 pointer = mouse.position.ReadValue();
         bool locked = Cursor.lockState == CursorLockMode.Locked;
         Ray ray = locked ? camera.ViewportPointToRay(new Vector3(.5f, .5f, 0f)) : camera.ScreenPointToRay(pointer);
-        showFloorPrompt = (locked || !caseMenu.Contains(pointer)) && PointsAtFloorClues(ray);
+        showFloorPrompt = (locked || (!caseMenu.Contains(pointer) && !TeamGameSoundSettings.Contains(pointer))) &&
+            PointsAtFloorClues(ray);
         if (showFloorPrompt && mouse.leftButton.wasPressedThisFrame) OpenFloorShot();
     }
 
@@ -394,6 +401,13 @@ public sealed class HotelGymEvidence : MonoBehaviour
     {
         deduction.Open();
         deduction.ShowDeduction();
+        SetMenuPaused(true);
+    }
+
+    void OpenCaseReport()
+    {
+        deduction.Open();
+        deduction.ShowReport();
         SetMenuPaused(true);
     }
 

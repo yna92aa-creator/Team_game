@@ -99,6 +99,21 @@ public class FirstPersonWalker : MonoBehaviour
         Cursor.visible = !captured;
     }
 
+    Collider entryWalkableSurface;
+
+    internal void SetEntryView(Vector3 position, Vector3 direction, float height, float fieldOfView, Collider approach)
+    {
+        entryWalkableSurface = approach;
+        eyeHeight = height;
+        transform.SetPositionAndRotation(position, Quaternion.LookRotation(Vector3.ProjectOnPlane(direction, Vector3.up)));
+        if (!cameraRoot) return;
+
+        float entryPitch = -Mathf.Asin(direction.normalized.y) * Mathf.Rad2Deg;
+        cameraRoot.SetLocalPositionAndRotation(Vector3.up * height, Quaternion.Euler(entryPitch, 0f, 0f));
+        var camera = cameraRoot.GetComponentInChildren<Camera>();
+        if (camera) camera.fieldOfView = fieldOfView;
+    }
+
     internal void SetWalkableSurface(Collider surface) => walkableSurface = surface;
 
     void LateUpdate() =>
@@ -219,8 +234,12 @@ public class FirstPersonWalker : MonoBehaviour
                IsWalkableAt(position - Vector3.forward * radius);
     }
 
-    bool IsWalkableAt(Vector3 position) =>
-        walkableSurface.Raycast(new Ray(position + Vector3.up * 2f, Vector3.down), out _, 5f);
+    bool IsWalkableAt(Vector3 position)
+    {
+        var ray = new Ray(position + Vector3.up * 2f, Vector3.down);
+        return walkableSurface.Raycast(ray, out _, 5f) ||
+               (entryWalkableSurface && entryWalkableSurface.Raycast(ray, out _, 5f));
+    }
 
     void OnGUI()
     {

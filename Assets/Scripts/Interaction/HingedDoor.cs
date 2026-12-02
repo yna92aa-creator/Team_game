@@ -16,6 +16,9 @@ public class HingedDoor : MonoBehaviour, IInteractable
 
     internal void ReverseOpeningDirection() => openAngle = -openAngle;
 
+    internal void SetOpeningSound(string resource) =>
+        openAudio = FirstPersonDetective.CreateCaseAudio(gameObject, resource, .28f, false);
+
     void Awake()
     {
         closedRotation = transform.localRotation;
@@ -26,7 +29,7 @@ public class HingedDoor : MonoBehaviour, IInteractable
             transform.localRotation = closedRotation * Quaternion.AngleAxis(openAngle, Vector3.up);
         }
         if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
-            openAudio = FirstPersonDetective.CreateCaseAudio(gameObject, "StorageRoomDoorOpen", .28f, false);
+            SetOpeningSound("StorageRoomDoorOpen");
     }
 
     void Start()

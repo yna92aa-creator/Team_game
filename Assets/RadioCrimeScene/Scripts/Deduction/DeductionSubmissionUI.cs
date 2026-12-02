@@ -67,6 +67,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
         DeductionQuiz quizData = null, Action<string, string[]> onQuizSubmit = null)
     {
         this.draft = draft;
+        bool cafeCase = owner.gameObject.scene.path == OpeningSequence.HotelGymScenePath;
         font = InterfaceFont;
         root = new GameObject("Deduction Canvas", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -91,7 +92,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
         if (quizData != null)
         {
             (status, submit, suspects, selection, resultPage) = BuildQuiz(quizData, onQuizSubmit, onResumeInvestigation);
-            reportPage = BuildRadioReport(onResumeInvestigation);
+            reportPage = BuildReport(onResumeInvestigation, cafeCase);
             root.SetActive(false);
             return;
         }
@@ -150,7 +151,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
         resultPage = FramedBox("Result", sheet, .039f, .05f, .961f, .857f, Panel, Rim);
         result = new DeductionResultUI(this, resultPage);
         MakeButton(resultPage, "다시 추리하기", 0.73f, 0.05f, 0.96f, 0.15f, Show);
-        reportPage = BuildRadioReport(onResumeInvestigation);
+        reportPage = BuildReport(onResumeInvestigation, cafeCase);
         root.SetActive(false);
     }
 
@@ -192,7 +193,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
         reportPage.gameObject.SetActive(page == reportPage);
     }
 
-    RectTransform BuildRadioReport(Action close)
+    RectTransform BuildReport(Action close, bool cafeCase)
     {
         var backdrop = Box("Case report", root.transform, 0, 0, 1, 1, new Color32(20, 17, 15, 245));
         var dismiss = backdrop.gameObject.AddComponent<Button>();
@@ -246,6 +247,39 @@ sealed partial class DeductionSubmissionUI : IDisposable
         }
 
         Print(left, "사건보고서", .136f, .885f, .50f, .955f, 29, true, paper);
+        if (cafeCase)
+        {
+            Print(left, "카페 살인사건", .51f, .885f, .95f, .955f, 18, false, paper, TextAlignmentOptions.MidlineRight);
+            Section(left, "사건 개요", .849f);
+            Row(left, "발견 장소", "카페 밤구름", .778f);
+            Row(left, "피해자", "인근 촬영에 참여한 배우", .723f);
+            Section(left, "현장 사진", .588f);
+            var frame = Box("Cafe photo frame", left, .07f, .173f, .94f, .511f, new Color32(255, 246, 227, 255));
+            var photo = Rect("Cafe exterior photo", frame, .027f, .058f, .973f, .942f);
+            var photoImage = photo.gameObject.AddComponent<RawImage>();
+            photoImage.texture = Resources.Load<Texture2D>("OpeningCaseImages/HotelGym");
+            photoImage.raycastTarget = false;
+            if (photoImage.texture)
+            {
+                var photoFit = photo.gameObject.AddComponent<AspectRatioFitter>();
+                photoFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                photoFit.aspectRatio = (float)photoImage.texture.width / photoImage.texture.height;
+            }
+            Print(left, "카페 밤구름 외관", .071f, .102f, .94f, .158f, 16,
+                align: TextAlignmentOptions.Center);
+
+            Section(right, "용의자 범위", .952f);
+            var notice = FramedBox("Suspect scope", right, .067f, .711f, .943f, .861f,
+                new Color32(251, 238, 219, 255), line);
+            Print(notice, "사건 당시 카페에 있었던 사람 전원을 용의자로 본다.",
+                .06f, .15f, .94f, .85f, 21, true);
+            Section(right, "현장 참고 사항", .637f);
+            Print(right, "연예인 서도윤이 카페 밤구름에 다녀간 뒤 인스타그램에 방문 사진을 올렸다. 게시물이 퍼지면서 카페가 한동안 화제가 됐고, 주말마다 가게 앞에 줄이 섰다고 한다.",
+                .078f, .241f, .931f, .557f, 18, align: TextAlignmentOptions.TopLeft);
+            MakeButton(backdrop, "닫기", .9f, .934f, .98f, .982f, close);
+            return backdrop;
+        }
+
         Print(left, "비 오는 밤의 라디오", .51f, .885f, .95f, .955f, 18, false, paper, TextAlignmentOptions.MidlineRight);
         Section(left, "사건 개요", .849f);
         Row(left, "사건 일자", "2026년 11월 24일(화)", .778f);

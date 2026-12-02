@@ -33,6 +33,9 @@ sealed class DeductionQuiz
     public int CulpritIndex;
     public Question[] Questions;
     public bool UsesRadioGrading => this == RadioCase;
+    public bool IsCafeCase => this == CafeCase;
+    public string GradingCaseId => IsCafeCase ? "cafe_murder_01"
+        : UsesRadioGrading ? "rainy_night_radio_01" : "professor_murder_03";
 
     public bool HasPassed(bool culpritCorrect, bool[] correct) =>
         culpritCorrect && (UsesRadioGrading
@@ -43,8 +46,22 @@ sealed class DeductionQuiz
     {
         if (scenePath == FirstPersonDetective.RadioScenePath) return RadioCase;
         if (scenePath == OpeningSequence.TeamGameScenePath) return ProfessorCase;
+        if (scenePath == OpeningSequence.HotelGymScenePath) return CafeCase;
         return null;
     }
+
+    static readonly DeductionQuiz CafeCase = new DeductionQuiz
+    {
+        SuspectTitle = "1. 범인은 누구인가요?",
+        Suspects = new[] { "카페 사장", "트레이너", "매니저" },
+        CulpritIndex = 2,
+        Questions = new[]
+        {
+            new Question { Text = "2. 피해자는 어떤 경위로 사망했나요?" },
+            new Question { Text = "3. 사망 경위를 판단하는 데 가장 중요했던 증거는 무엇인가요? 그 증거를 어떻게 해석했나요?" },
+            new Question { Text = "4. 지목한 사람이 사건에 관여했다고 판단한 근거는 무엇인가요?" },
+        },
+    };
 
     static readonly DeductionQuiz RadioCase = new DeductionQuiz
     {

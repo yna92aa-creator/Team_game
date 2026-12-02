@@ -101,8 +101,8 @@ public sealed class OpeningSequence : MonoBehaviour
 
     internal static readonly (string Title, string Description, string Photo, string ScenePath)[] CaseBriefings =
     {
-        ("01. 호텔 헬스장",
-            "투어 중이던 서커스단 배우가 호텔 헬스장에서 숨진 채 발견됐다.\n마지막으로 그를 본 사람은 누구였을까?",
+        ("01. 카페 살인사건",
+            "촬영차 인근을 찾은 배우가 카페 밤구름에서 숨진 채 발견됐다.",
             "OpeningCaseImages/HotelGym", HotelGymScenePath),
         ("02. 비 오는 밤의 라디오",
         "2026년 11월 24일, 비가 내리던 밤. " +
@@ -1253,7 +1253,7 @@ public sealed class OpeningSequence : MonoBehaviour
         dialogueBody.normal.textColor = new Color(.95f, .92f, .86f);
         dialogueSpeaker = new GUIStyle(dialogueBody) { font = titles ? titles : dialogueBody.font, wordWrap = false };
         dialogueSpeaker.normal.textColor = new Color(.91f, .73f, .43f);
-        var caseTitleFont = Resources.Load<Font>("Fonts/HakgyoansimPuzzleBlack");
+        var caseTitleFont = Resources.Load<Font>("Fonts/HakgyoansimNamu");
         caseTitle = new GUIStyle(dialogueBody)
         {
             font = caseTitleFont ? caseTitleFont : dialogueBody.font,

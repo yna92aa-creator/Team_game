@@ -37,6 +37,7 @@ public class DocumentClickTarget : MonoBehaviour
 
     [Tooltip("DocumentViewer 의 서류 종류 이름")]
     public string docId;
+    internal bool OpenOnPlayerContact { get; private set; }
 
     static readonly Regex Spaces = new Regex(@"\s+");
     static string Clean(string s) => Spaces.Replace(s.Normalize(NormalizationForm.FormC), " ").Trim();
@@ -80,6 +81,7 @@ public class DocumentClickTarget : MonoBehaviour
                     var target = t.GetComponent<DocumentClickTarget>();
                     if (target == null) target = t.gameObject.AddComponent<DocumentClickTarget>();
                     target.docId = docId;
+                    target.OpenOnPlayerContact = objectName == "trash";
                     if (docId == DocumentViewer.WritersWhiteboard && !t.TryGetComponent<WritersWhiteboardProps>(out _))
                         t.gameObject.AddComponent<WritersWhiteboardProps>();
                     if (docId == DocumentViewer.StudioBrokenUSB)

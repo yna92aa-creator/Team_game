@@ -175,10 +175,20 @@ sealed partial class DeductionSubmissionUI
 
     void BuildHintChat(DeductionQuiz data)
     {
-        var topics = data.UsesRadioGrading
+        var topics = data.IsCafeCase
+            ? new[] { "범인 지목", "사망 경위", "증거 해석", "지목 근거" }
+            : data.UsesRadioGrading
             ? new[] { "범인 지목", "범행 동기", "출입 기록", "청취자 문자", "라디오 방송" }
             : new[] { "범인 지목", "범행 동기", "살해 도구", "사망 시각", "이동 경로" };
-        var replies = data.UsesRadioGrading
+        var replies = data.IsCafeCase
+            ? new[]
+            {
+                "먼저 용의자들이 피해자와 어떤 관계였는지 정리해 보게. 누가 어떤 정보를 알고 있었지?",
+                "눈에 띄는 정황 하나로 결론을 내리기 전에, 사건 전 기록과 현장에서 확인한 물건을 비교해 보게.",
+                "피해자가 직접 올린 사진을 확대해서 현장의 물건과 대조해 보게. 색 말고도 비교할 특징이 있나?",
+                "대화에서 직접 말을 건 사람과 같은 내용을 확인할 수 있었던 사람을 구분해 보게.",
+            }
+            : data.UsesRadioGrading
             ? new[]
             {
                 "용의자들이 말한 동선과 출입 기록을 대조해 보게. 피해자와 마주칠 기회가 있었는지도 살펴보고.",
@@ -266,6 +276,7 @@ sealed partial class DeductionSubmissionUI
             quizMarks[i].color = ok ? (Color)new Color32(180, 198, 166, 255) : partial ? Muted : Accent;
         }
         quizFeedback.text = passed ? "훌륭하군. 사건의 진상을 밝혀냈네."
+            : quiz.IsCafeCase ? "결론과 그 결론을 뒷받침하는 근거를 한 번 더 확인해 보게."
             : quiz.UsesRadioGrading ? RadioPartialCreditHint
             : ProfessorHint(culpritCorrect, answersCorrect);
         form.gameObject.SetActive(false);
