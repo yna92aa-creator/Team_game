@@ -468,8 +468,20 @@ public partial class PCMessageUI : MonoBehaviour
         scroll.viewport = viewport; scroll.content = listContent;
         scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped;
         scroll.scrollSensitivity = 40f;
-        // 스크롤바 (모양 + 위/아래 버튼)
-        Bevel(list, "ScrollTrack", lw - SB - 2, 2, SB, lh - 4, false, Face);
+        // 전체 기간의 오래된 문자로 바로 이동할 수 있는 스크롤바
+        var track = Bevel(list, "ScrollTrack", lw - SB - 2, 30, SB, lh - 60, true, Face);
+        track.raycastTarget = true;
+        var slidingArea = Stretch("SlidingArea", track.transform);
+        slidingArea.offsetMin = new Vector2(2, 0);
+        slidingArea.offsetMax = new Vector2(-2, 0);
+        var handle = Img(slidingArea, "Handle", 0, 0, SB - 4, 24, null, Shadow);
+        handle.rectTransform.offsetMin = Vector2.zero;
+        handle.rectTransform.offsetMax = Vector2.zero;
+        var scrollbar = track.gameObject.AddComponent<Scrollbar>();
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        scrollbar.handleRect = handle.rectTransform;
+        scrollbar.targetGraphic = handle;
+        scroll.verticalScrollbar = scrollbar;
         ClassicButton(list, "▲", lw - SB - 2, 2, SB, 28, () => ScrollBy(3), 12);
         ClassicButton(list, "▼", lw - SB - 2, lh - 30, SB, 28, () => ScrollBy(-3), 12);
 

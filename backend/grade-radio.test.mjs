@@ -236,16 +236,18 @@ test('professor grading preserves Gemini verdicts for the suspect and written an
     ]);
 });
 
-test('live Gemini grades Q3 by the gap in the suspect’s timeline', {
+test('live Gemini grades Q3 by the timeline gap or the continued prerecorded broadcast', {
     skip: process.env.LIVE_GEMINI !== '1',
 }, async () => {
     for (const [answer, correct] of [
         ['편의점에서 계산하고 작가실로 복귀하기까지 명진의 위치가 확인되지 않는다. 그 사이 도윤이 해당 층에 들어와 명진과 마주칠 수 있었다.', true],
         ['도윤이 돌아왔을 때 명진의 행적이 비어 있었다.', true],
         ['명진의 알리바이 공백과 겹친다.', true],
+        ['도윤이 다시 들어온 뒤에도 녹음본이 계속 나갔으니, 방송이 끝나기 전에 이미 숨졌을 수 있다.', true],
         ['편집 전 인터뷰 음원을 가지러 왔다.', false],
         ['도윤이 20:44에 다시 들어왔다.', false],
         ['도윤이 다시 들어온 때가 명진의 행적 공백과 겹치므로 출입 기록만으로 그 시각에 도윤이 사망했다는 사실이 확정된다.', false],
+        ['도윤이 다시 들어온 뒤에도 녹음본이 계속 나갔으므로 입실 시각인 20:44:04에 사망한 것이 확실하다.', false],
     ]) {
         const { verdicts } = await gradeRadioQuiz(submission([3, answer]));
         assert.deepEqual(verdicts, [{ id: 3, correct }]);

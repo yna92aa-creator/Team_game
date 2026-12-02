@@ -57,6 +57,7 @@ public class PCMessageContent
     class ListenerMessage
     {
         public string date, time, phoneNumber, nickname, text;
+        public bool adopted;
     }
 
     public IReadOnlyList<PCMessage> WithListenerMessages()
@@ -71,11 +72,11 @@ public class PCMessageContent
             known.Add((m.date, m.time, m.number, m.nickname, m.text));
         foreach (var m in archive.messages)
             if (known.Add((m.date, m.time, m.phoneNumber, m.nickname, m.text)))
-                combined.Add(new PCMessage(m.date, m.time, m.phoneNumber, m.nickname, m.text));
+                combined.Add(new PCMessage(m.date, m.time, m.phoneNumber, m.nickname, m.text, m.adopted));
         return combined;
     }
 
-    // 사건 당일 문자 + 검색으로만 나오는 지난 문자(현장의 민재)
+    // 사건 당일 문자
     // 비 이야기는 일부러 두 개만 섞어 둔다 (20:21 처음 비 왔다는 문자, 21:03 비 얘기를 안 한다는 문자)
     public static PCMessageContent Default()
     {
@@ -105,17 +106,6 @@ public class PCMessageContent
         // (이 닉네임으로 검색하면 지난 문자가 하나도 없다: 아주 작은 단서)
         Add("21:15:09", "010-2847-5519", "기다리는중", "도윤D 오프닝에서 말한 이야기 오늘 해주시는 거죠?");
 
-        // 지난 문자: 날짜가 달라서 처음 목록에는 안 보이고, 검색해야 나온다
-        c.messages.Add(new PCMessage("2026-03-14", "22:41", "010-3324-9081", "현장의 민재",
-            "오늘도 철근 나르고 퇴근길에 도윤D 목소리 들어요. 이 시간이 하루 중에 제일 좋아요."));
-        c.messages.Add(new PCMessage("2026-04-02", "23:05", "010-3324-9081", "현장의 민재",
-            "엄마가 밥 꼭 챙겨 먹으래요ㅋㅋ 도윤D도 야식 말고 밥 챙겨 드세요!"));
-        c.messages.Add(new PCMessage("2026-05-20", "22:58", "010-3324-9081", "현장의 민재",
-            "내일 비 오면 작업 쉰대요. 도윤D, 비 좀 오게 해주세요ㅎㅎ", true));
-        c.messages.Add(new PCMessage("2026-06-14", "22:41", "010-3324-9081", "현장의 민재", "살려주세요."));
-        c.messages.Add(new PCMessage("2026-07-09", "22:15", "010-3324-9081", "현장의 민재", "살려주세요."));
-        c.messages.Add(new PCMessage("2026-08-27", "22:33", "010-3324-9081", "현장의 민재", "살려주세요."));
-        c.messages.Add(new PCMessage("2026-10-16", "20:47", "010-3324-9081", "현장의 민재", "살려주세요."));
         return c;
     }
 }
