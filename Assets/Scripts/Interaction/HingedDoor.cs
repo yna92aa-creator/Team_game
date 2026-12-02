@@ -10,7 +10,7 @@ public class HingedDoor : MonoBehaviour, IInteractable
     Quaternion closedRotation;
     float progress;
     MeshRenderer gapSeal;
-    AudioSource openAudio;
+    AudioSource openAudio, closeAudio;
 
     public bool IsOpen { get; private set; }
 
@@ -18,6 +18,9 @@ public class HingedDoor : MonoBehaviour, IInteractable
 
     internal void SetOpeningSound(string resource) =>
         openAudio = FirstPersonDetective.CreateCaseAudio(gameObject, resource, .28f, false);
+
+    internal void SetClosingSound(string resource) =>
+        closeAudio = FirstPersonDetective.CreateCaseAudio(gameObject, resource, .28f, false);
 
     void Awake()
     {
@@ -29,7 +32,10 @@ public class HingedDoor : MonoBehaviour, IInteractable
             transform.localRotation = closedRotation * Quaternion.AngleAxis(openAngle, Vector3.up);
         }
         if (gameObject.scene.path == OpeningSequence.TeamGameScenePath)
+        {
             SetOpeningSound("StorageRoomDoorOpen");
+            SetClosingSound("StorageRoomDoorClose");
+        }
     }
 
     void Start()
@@ -85,6 +91,8 @@ public class HingedDoor : MonoBehaviour, IInteractable
         if (progress == target) return;
 
         progress = Mathf.MoveTowards(progress, target, Time.deltaTime / duration);
+        // 문이 완전히 닫히는 순간 '탁' 소리
+        if (progress == 0f && !IsOpen && closeAudio) closeAudio.Play();
         float eased = Mathf.SmoothStep(0f, 1f, progress);
         transform.localRotation = closedRotation * Quaternion.AngleAxis(openAngle * eased, Vector3.up);
     }

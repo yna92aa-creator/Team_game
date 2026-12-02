@@ -1067,7 +1067,7 @@ public sealed class OpeningSequence : MonoBehaviour
             if (i == 3)
             {
                 double doorTime = start + DoorSwingStart * beatSeconds[i];
-                Cue(doorTime, time, doorClip, onDoor, openingMusicVolume);
+                Cue(doorTime, time, doorClip, onDoor, .7f);   // 음악에 묻히지 않을 정도로만
                 if (doorTime > previousTime && doorTime <= time)
                     StartDoorMusic();
             }
