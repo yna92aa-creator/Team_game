@@ -120,10 +120,9 @@ public sealed class OpeningSequence : MonoBehaviour
     AsyncOperation caseSceneLoad;
     AsyncOperation caseBriefingUnload;
     static AsyncOperation caseBriefingLoad;
-    float caseSceneActivationTime;
     float dialogueStartedAt = -1;
     GUIStyle presentationButton, dialogueBody, dialogueSpeaker, caseTitle, caseDescription;
-    Texture2D detectiveSilhouette;
+    Texture2D detectiveSilhouette, backArrow;
     const string DetectiveLine = "오늘도 출근했군. 오늘 네가 맡은 사건들의 사건보고서다. 내가 할 일이 없게 최대한 일을 마무리하고 와주게.  기대하겠네";
     const float TitleZoomSeconds = 1.32f;
     const double OpeningPlaybackSpeed = 1.25;
@@ -144,6 +143,7 @@ public sealed class OpeningSequence : MonoBehaviour
     bool ready, waitingForTitleClick;
     readonly List<Material> temporaryMaterials = new List<Material>();
     readonly List<GameObject> suspendedSceneRoots = new List<GameObject>();
+    readonly List<(AudioSource Source, int Sample)> suspendedLoops = new();
     Scene previousActiveScene;
 
     void OnEnable()
@@ -161,8 +161,6 @@ public sealed class OpeningSequence : MonoBehaviour
 
     void OnDisable()
     {
-        if (caseSceneLoad != null)
-            caseSceneLoad.allowSceneActivation = true;
         if (musicSource)
             musicSource.Pause();
         if (doorMusic)
@@ -177,9 +175,20 @@ public sealed class OpeningSequence : MonoBehaviour
             foreach (var root in suspendedSceneRoots)
                 if (root)
                     root.SetActive(true);
+
+            foreach (var loop in suspendedLoops)
+            {
+                var source = loop.Source;
+                if (!source || !source.isActiveAndEnabled || !source.clip || source.isPlaying)
+                    continue;
+
+                source.timeSamples = Mathf.Clamp(loop.Sample, 0, source.clip.samples - 1);
+                source.Play();
+            }
         }
 
         suspendedSceneRoots.Clear();
+        suspendedLoops.Clear();
         previousActiveScene = default;
     }
 
@@ -200,6 +209,10 @@ public sealed class OpeningSequence : MonoBehaviour
             {
                 if (!root.activeSelf)
                     continue;
+
+                foreach (var source in root.GetComponentsInChildren<AudioSource>())
+                    if (source.loop && source.isPlaying && source.clip)
+                        suspendedLoops.Add((source, source.timeSamples));
 
                 suspendedSceneRoots.Add(root);
                 root.SetActive(false);
@@ -1171,8 +1184,9 @@ public sealed class OpeningSequence : MonoBehaviour
         if (waitingForTitleClick)
         {
             PreparePresentationStyles();
-            float width = Mathf.Min(screen.width - 32 * uiScale, 240 * uiScale);
-            var start = new Rect((screen.width - width) * .85f, screen.height * .84f, width, 60 * uiScale);
+            var quit = QuitButtonRect(screen, uiScale);
+            var start = new Rect(quit.x, quit.y - quit.height - 10 * uiScale, quit.width, quit.height);
+            DrawQuitButton(quit, uiScale);
             if (DrawPresentationButton(start, "게임 시작", uiScale, true))
                 StartFromTitle();
         }
@@ -1182,6 +1196,48 @@ public sealed class OpeningSequence : MonoBehaviour
         var skip = new Rect(screen.xMax - skipWidth - 16 * uiScale, 16 * uiScale, skipWidth, 41 * uiScale);
         if (DrawSkipButton(skip, uiScale))
             SkipOpening();
+    }
+
+    static Rect QuitButtonRect(Rect screen, float scale)
+    {
+        float width = Mathf.Min(screen.width - 32 * scale, 240 * scale);
+        return new Rect((screen.width - width) * .852f, screen.yMax - 106 * scale, width, 54 * scale);
+    }
+
+    void DrawQuitButton(Rect rect, float scale)
+    {
+        bool hover = rect.Contains(Event.current.mousePosition);
+        FillScreenRect(rect, new Color(.85f, .67f, .40f));
+        float rim = 2 * scale;
+        FillScreenRect(new Rect(rect.x + rim, rect.y + rim, rect.width - 2 * rim, rect.height - 2 * rim),
+            hover ? new Color(.24f, .21f, .17f) : new Color(.16f, .17f, .16f));
+        presentationButton.normal.textColor = presentationButton.hover.textColor =
+            presentationButton.active.textColor = new Color(.96f, .92f, .84f);
+        presentationButton.fontSize = Mathf.RoundToInt(24 * scale);
+        if (!GUI.Button(rect, "게임 종료", presentationButton))
+            return;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+        GUIUtility.ExitGUI();
+    }
+
+    bool DrawBackButton(Rect rect, float scale, bool canSelectCase)
+    {
+        if (Event.current.type == EventType.Repaint)
+        {
+            bool hover = canSelectCase && rect.Contains(Event.current.mousePosition);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
+                hover ? new Color(.15f, .15f, .15f) : new Color(.075f, .075f, .075f),
+                0f, 10 * scale);
+            if (!backArrow)
+                backArrow = Resources.Load<Texture2D>("OpeningCaseImages/ReturnArrow");
+            GUI.DrawTexture(new Rect(rect.center.x - 17 * scale, rect.center.y - 17 * scale,
+                34 * scale, 34 * scale), backArrow);
+        }
+        return canSelectCase && DrawMenuButton(rect, new GUIContent("", "시작 화면으로 돌아가기"), GUIStyle.none);
     }
 
     bool DrawSkipButton(Rect rect, float scale)
@@ -1423,6 +1479,11 @@ public sealed class OpeningSequence : MonoBehaviour
         }
 
         bool canSelectCase = caseSceneLoad == null && caseBriefingUnload == null;
+        if (DrawBackButton(Area(32, 28, 50, 50), fit, canSelectCase))
+        {
+            ReturnToTitle();
+            return;
+        }
         bool next = canSelectCase && DrawNextCaseButton(Area(1406, 780, 164, 110), fit);
         if (briefing.ScenePath != null && canSelectCase &&
             DrawCasePhotoEntry(photo, fit))
@@ -1435,14 +1496,7 @@ public sealed class OpeningSequence : MonoBehaviour
 
             int sceneIndex = SceneUtility.GetBuildIndexByScenePath(briefing.ScenePath);
             if (sceneIndex >= 0)
-            {
                 caseSceneLoad = SceneManager.LoadSceneAsync(sceneIndex, LoadSceneMode.Single);
-                if (menuClickSource)
-                {
-                    caseSceneLoad.allowSceneActivation = false;
-                    caseSceneActivationTime = Time.unscaledTime + menuClickSource.clip.length;
-                }
-            }
             else
                 Debug.LogError($"The case scene '{briefing.ScenePath}' is missing from the build settings.", this);
         }
@@ -1545,6 +1599,7 @@ public sealed class OpeningSequence : MonoBehaviour
                 pixels[y * width + x] = new Color32(255, 255, 255, inside ? (byte)255 : (byte)0);
             }
         }
+        texture.wrapMode = TextureWrapMode.Clamp;
         texture.SetPixels32(pixels);
         texture.Apply(false, true);
         return texture;
@@ -1565,6 +1620,26 @@ public sealed class OpeningSequence : MonoBehaviour
         GUI.color = color;
     }
 
+    void ReturnToTitle()
+    {
+        showingCaseBriefings = false;
+        waitingForTitleClick = true;
+        startAfterTitleZoom = false;
+        openingStarted = false;
+        titleZoomStartedAt = -1;
+        dialogueStartedAt = -1;
+        previousTime = 0;
+        if (doorMusic)
+        {
+            Destroy(doorMusic);
+            doorMusic = null;
+        }
+        foreach (var renderer in letter.GetComponentsInChildren<Renderer>(true))
+            renderer.forceRenderingOff = false;
+        director.time = 0;
+        director.Evaluate();
+    }
+
     void StartFromTitle()
     {
         waitingForTitleClick = false;
@@ -1574,10 +1649,6 @@ public sealed class OpeningSequence : MonoBehaviour
 
     void Update()
     {
-        if (caseSceneLoad != null && !caseSceneLoad.allowSceneActivation &&
-            Time.unscaledTime >= caseSceneActivationTime)
-            caseSceneLoad.allowSceneActivation = true;
-
         if (startAfterTitleZoom && Time.unscaledTime - titleZoomStartedAt >= (titleCard ? TitleZoomSeconds : 0))
         {
             startAfterTitleZoom = false;
@@ -1626,6 +1697,8 @@ public sealed class OpeningSequence : MonoBehaviour
             if (doorMusic)
                 doorMusic.Stop();
             director.Pause();
+            foreach (var renderer in letter.GetComponentsInChildren<Renderer>(true))
+                renderer.forceRenderingOff = true;
             dialogueStartedAt = Time.unscaledTime;
             var dialogueSound = Resources.Load<AudioClip>(DialogueButtonPath);
             if (dialogueSound && audioSource)
@@ -1657,5 +1730,6 @@ public sealed class OpeningSequence : MonoBehaviour
             Destroy(material);
         if (detectiveSilhouette)
             Destroy(detectiveSilhouette);
+
     }
 }
