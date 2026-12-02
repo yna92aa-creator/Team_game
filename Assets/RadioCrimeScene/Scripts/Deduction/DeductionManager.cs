@@ -171,34 +171,15 @@ public sealed class DeductionManager : MonoBehaviour
 
     IEnumerator GradeQuiz(int suspect, string[] answers)
     {
-        bool radio = quiz.UsesRadioGrading;
-        bool culpritCorrect = suspect == quiz.CulpritIndex;
-        var correct = new bool[answers.Length];
-        var partialCredit = new HashSet<int>();
-        Dictionary<int, string> unresolved;
-        if (radio)
-        {
-            unresolved = quiz.ResolveRadioAnswers(answers, out correct, out partialCredit);
-        }
-        else
-        {
-            unresolved = new Dictionary<int, string> { [1] = quiz.Suspects[suspect] };
-            for (int i = 0; i < answers.Length; i++)
-                unresolved.Add(i + 2, answers[i]);
-        }
-        if (unresolved.Count == 0)
-        {
-            busy = false;
-            ui.SetBusy(false);
-            yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), partialCredit);
-            yield break;
-        }
+        var submitted = new Dictionary<int, string> { [1] = quiz.Suspects[suspect] };
+        for (int i = 0; i < answers.Length; i++)
+            submitted.Add(i + 2, answers[i]);
 
         UnityWebRequestAsyncOperation operation = null;
         string error = "채점에 실패했습니다. 다시 제출하세요.";
         try
         {
-            pending = AICausalEvaluator.CreateQuiz(quizEndpoint, quiz.GradingCaseId, unresolved, quizTimeoutSeconds);
+            pending = AICausalEvaluator.CreateQuiz(quizEndpoint, quiz.GradingCaseId, submitted, quizTimeoutSeconds);
             operation = pending.SendWebRequest();
         }
         catch (Exception)
@@ -207,13 +188,13 @@ public sealed class DeductionManager : MonoBehaviour
         }
 
         Dictionary<int, bool> verdicts = null;
-        HashSet<int> geminiPartialCredit = null;
+        HashSet<int> partialCredit = null;
         if (operation != null)
         {
             yield return operation;
             if (pending.result == UnityWebRequest.Result.Success)
             {
-                try { verdicts = AICausalEvaluator.ParseQuiz(pending.downloadHandler.text, unresolved, out geminiPartialCredit); }
+                try { verdicts = AICausalEvaluator.ParseQuiz(pending.downloadHandler.text, submitted, out partialCredit); }
                 catch (Newtonsoft.Json.JsonException) { }
             }
             else if (pending.responseCode == 0 && pending.error == "Request timeout")
@@ -230,12 +211,10 @@ public sealed class DeductionManager : MonoBehaviour
             yield break;
         }
 
-        partialCredit.UnionWith(geminiPartialCredit);
-        foreach (var verdict in verdicts)
-        {
-            if (verdict.Key == 1) culpritCorrect = verdict.Value;
-            else correct[verdict.Key - 2] = verdict.Value;
-        }
+        bool culpritCorrect = verdicts[1];
+        var correct = new bool[answers.Length];
+        for (int i = 0; i < correct.Length; i++)
+            correct[i] = verdicts[i + 2];
         yield return ui.ShowQuizResult(culpritCorrect, correct, quiz.HasPassed(culpritCorrect, correct), partialCredit);
     }
 

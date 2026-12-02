@@ -27,17 +27,23 @@ const cafeSubmission = {
     caseId: 'cafe_murder_01',
 };
 
-test('cafe checks the suspect and clear keyword answers without Gemini', async () => {
-    const options = { apiKey: '' };
-    assert.deepEqual(await gradeCafeQuiz(cafeSubmission, options), {
-        verdicts: [1, 2, 3, 4].map(id => ({ id, correct: true })),
+test('radio sends the suspect and every written answer to Gemini', async () => {
+    const payload = submission([1, '양명진'], [2, '원본 공개를 막으려고'],
+        [3, '알리바이 공백과 겹쳤다'], [4, '테스트폰'], [5, '']);
+    const verdicts = payload.answers.map(({ id }) => ({ id, correct: id !== 1 && id !== 5 }));
+    const result = await gradeRadioQuiz(payload, {
+        apiKey: 'test',
+        fetchGemini: async (_url, request) => {
+            const prompt = JSON.parse(request.body);
+            assert.deepEqual(JSON.parse(prompt.contents[0].parts[0].text), { answers: payload.answers });
+            assert.match(prompt.systemInstruction.parts[0].text, /범인은 양명진/);
+            return verdictResponse(...verdicts);
+        },
     });
-    const answers = [{ id: 1, answer: '트레이너' }, ...cafeSubmission.answers.slice(1)];
-    const result = await gradeCafeQuiz({ ...cafeSubmission, answers }, options);
-    assert.deepEqual(result.verdicts[0], { id: 1, correct: false });
+    assert.deepEqual(result.verdicts, verdicts);
 });
 
-test('cafe sends only unresolved answers to Gemini', async () => {
+test('cafe sends all answers to Gemini and preserves its verdicts', async () => {
     const contradictory = { id: 2, answer: '바꿔치기된 약을 복용하고 사망했다? 아니다. 알레르기로 사망했다.' };
     const incomplete = { id: 3, answer: '사진에는 분할 홈이 보였는데 발견한 쪽에는 없었다.' };
     const answers = [cafeSubmission.answers[0], contradictory, incomplete, cafeSubmission.answers[3]];
@@ -47,14 +53,15 @@ test('cafe sends only unresolved answers to Gemini', async () => {
         fetchGemini: async (_url, request) => {
             calls++;
             const prompt = JSON.parse(request.body);
-            assert.deepEqual(JSON.parse(prompt.contents[0].parts[0].text), { answers: [contradictory, incomplete] });
+            assert.deepEqual(JSON.parse(prompt.contents[0].parts[0].text), { answers });
             assert.match(prompt.systemInstruction.parts[0].text, /알레르기를 사인으로 주장하면 오답/);
-            return verdictResponse({ id: 3, correct: false, partial: true }, { id: 2, correct: false });
+            return verdictResponse({ id: 3, correct: false, partial: true }, { id: 2, correct: false },
+                { id: 1, correct: false }, { id: 4, correct: true });
         },
     });
     assert.equal(calls, 1);
     assert.deepEqual(result.verdicts, [
-        { id: 1, correct: true },
+        { id: 1, correct: false },
         { id: 2, correct: false },
         { id: 3, correct: false, partial: true },
         { id: 4, correct: true },
@@ -130,7 +137,7 @@ test('rejects radio partial credit combined with full credit or given as a strin
 });
 
 test('rejects empty, blank, duplicate and out-of-range requests', async () => {
-    for (const payload of [submission(), submission([3, '  ']), submission([1, '이름']),
+    for (const payload of [submission(), submission([3, '  ']), submission([6, '이름']),
         submission([3, '방문 이유'], [3, '방문 이유'])]) {
         await assert.rejects(gradeRadioQuiz(payload, {
             apiKey: 'test', fetchGemini: async () => assert.fail('unexpected Gemini call'),
@@ -180,8 +187,8 @@ test('professor grading uses its own prompt and sends only verified marks to Uni
             const prompt = JSON.parse(request.body);
             const instruction = prompt.systemInstruction.parts[0].text;
             assert.match(instruction, /교수 살인사건/);
-            assert.match(instruction, /비상구 앞에 있었다.*오답/);
-            assert.match(instruction, /표절하지 않았다.*오답/);
+            assert.match(instruction, /예시 오답은 비상출입구로 들어가지 않고/);
+            assert.match(instruction, /반대 사실을 주장하면 오답/);
             const player = JSON.parse(prompt.contents[0].parts[0].text);
             assert.deepEqual(player, {
                 suspect: '윤서하',
@@ -200,39 +207,34 @@ test('professor grading uses its own prompt and sends only verified marks to Uni
     await assert.rejects(gradeProfessorQuiz(professorSubmission, options), { status: 502 });
 });
 
-test('professor grading keeps Gemini approvals and checks rejected short answers', async () => {
+test('professor grading preserves Gemini verdicts for the suspect and written answers', async () => {
+    const results = {
+        q1: { correct: false, reason: '내부 근거' },
+        q2: { correct: true, reason: '내부 근거' },
+        q3: { correct: false, partial: true, reason: '내부 근거' },
+        q4: { correct: true, reason: '내부 근거' },
+        q5: { correct: false, reason: '내부 근거' },
+    };
     const payload = {
         ...professorSubmission,
-        answers: [
-            { id: 1, answer: '윤서하' },
-            { id: 2, answer: '교수가 학생의 푸른 바다의 비밀을 베껴 문학 대회에서 상을 받았다' },
-            { id: 3, answer: '전국문학상 대상' },
-            { id: 4, answer: '밤 １０：１３ 이후' },
-            { id: 5, answer: '비상 출입구' },
-        ],
+        answers: professorSubmission.answers.map(item => item.id === 5
+            ? { ...item, answer: '비상 출입구' }
+            : item),
     };
-    const results = Object.fromEntries([1, 2, 3, 4, 5].map(id =>
-        ['q' + id, { correct: id <= 2, reason: '내부 근거' }]));
-    results.q5.partial = true;
     const { verdicts } = await gradeProfessorQuiz(payload, {
         apiKey: 'test',
         fetchGemini: async () => geminiResponse(JSON.stringify({
             results, score: 2, passed: false, feedback: '기록을 다시 살펴보게.',
         })),
     });
-    assert.deepEqual(verdicts, [1, 2, 3, 4, 5].map(id => ({ id, correct: true })));
-
-    payload.answers[2].answer = '전국문학상 트로피';
-    results.q3.partial = true;
-    const incomplete = await gradeProfessorQuiz(payload, {
-        apiKey: 'test',
-        fetchGemini: async () => geminiResponse(JSON.stringify({
-            results, score: 2, passed: false, feedback: '기록을 다시 살펴보게.',
-        })),
-    });
-    assert.deepEqual(incomplete.verdicts[2], { id: 3, correct: false, partial: true });
+    assert.deepEqual(verdicts, [
+        { id: 1, correct: false },
+        { id: 2, correct: true },
+        { id: 3, correct: false, partial: true },
+        { id: 4, correct: true },
+        { id: 5, correct: false },
+    ]);
 });
-
 
 test('live Gemini grades Q3 by the gap in the suspect’s timeline', {
     skip: process.env.LIVE_GEMINI !== '1',
