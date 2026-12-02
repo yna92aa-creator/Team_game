@@ -471,7 +471,7 @@ public class DrawerAutoSetup : MonoBehaviour
 
         float depth = hasCabinet ? Vector3.Scale(cabinetBounds.size, Abs(dir)).magnitude
                                  : Vector3.Scale(drawerBounds.size, Abs(dir)).magnitude;
-        distance = depth * 0.6f;
+        distance = depth * 0.3f;
         if (distance < 0.05f) distance = Mathf.Max(drawerBounds.size.x, drawerBounds.size.z) * 0.5f;
     }
 

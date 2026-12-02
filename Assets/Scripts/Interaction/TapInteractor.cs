@@ -60,7 +60,7 @@ public class TapInteractor : MonoBehaviour
         return cam == null ? null : FindTarget(cam.ViewportPointToRay(new Vector3(.5f, .5f, 0f)));
     }
 
-    IInteractable FindTarget(Ray ray)
+    internal IInteractable FindTarget(Ray ray)
     {
         if (!Physics.Raycast(ray, out var hit, Mathf.Max(reach, DistantTapReach), layers, QueryTriggerInteraction.Ignore)) return null;
 

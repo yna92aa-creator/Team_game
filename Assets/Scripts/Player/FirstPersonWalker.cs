@@ -276,7 +276,9 @@ public class FirstPersonWalker : MonoBehaviour
         var target = interactor ? interactor.GetTargetAtCenter() : null;
         bool canInteract = target != null;
         var center = FirstPersonDetective.DrawInteractionReticle(canInteract);
-        if (isHotelGym && target is Component item && interactor.ViewCamera is Camera camera && camera)
+        if (target is HingedDoor door)
+            FirstPersonDetective.DrawInteractionLabel(center, door.IsOpen ? "문닫기" : "문열기", ref interactionHint);
+        else if (isHotelGym && target is Component item && interactor.ViewCamera is Camera camera && camera)
         {
             Vector3 position = item.TryGetComponent<Renderer>(out var renderer) ? renderer.bounds.center
                 : item.TryGetComponent<Collider>(out var collider) ? collider.bounds.center : item.transform.position;

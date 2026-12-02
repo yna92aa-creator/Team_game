@@ -180,6 +180,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
         SelectPage(reportPage);
     }
     public bool IsDeductionVisible => sheet.gameObject.activeSelf;
+    public bool IsReportVisible => reportPage.gameObject.activeSelf;
 
     public void SetSubmissionUnavailable(string message)
     {
@@ -276,7 +277,6 @@ sealed partial class DeductionSubmissionUI : IDisposable
             Section(right, "현장 참고 사항", .637f);
             Print(right, "연예인 서도윤이 카페 밤구름에 다녀간 뒤 인스타그램에 방문 사진을 올렸다. 게시물이 퍼지면서 카페가 한동안 화제가 됐고, 주말마다 가게 앞에 줄이 섰다고 한다.",
                 .078f, .241f, .931f, .557f, 18, align: TextAlignmentOptions.TopLeft);
-            MakeButton(backdrop, "닫기", .9f, .934f, .98f, .982f, close);
             return backdrop;
         }
 
@@ -308,7 +308,6 @@ sealed partial class DeductionSubmissionUI : IDisposable
             .095f, .266f, .914f, .383f, 18);
         Section(right, "추가 확인 자료", .201f);
         Print(right, "방송 송출 기록 및 스튜디오 층 출입 기록", .109f, .061f, .909f, .136f, 16, true);
-        MakeButton(backdrop, "닫기", .9f, .934f, .98f, .982f, close);
         return backdrop;
     }
 
