@@ -51,6 +51,13 @@ public class PhoneClickTarget : MonoBehaviour
         if ((toDisable == null || toDisable.Length == 0) && FirstPersonDetective.Instance != null)
             toDisable = new MonoBehaviour[] { FirstPersonDetective.Instance };
         PhoneUI.Get().Open(phoneContent, toDisable, center, () => SetVisible(true));
+        string title = contentResource switch
+        {
+            DeadManPhoneSetup.PhoneData => "강도윤의 휴대폰",
+            SoheuiEvidenceSetup.PhoneData => "문소희의 휴대폰",
+            _ => "휴대폰"
+        };
+        DetectiveNotebook.RecordRadioDevice("radio-phone:" + name, title);
     }
 
     PhoneContent GetContent()
@@ -63,15 +70,6 @@ public class PhoneClickTarget : MonoBehaviour
             if (loaded != null) content = loaded;
         }
         return content;
-    }
-
-    internal bool HasUncollectedConversation(System.Predicate<string> collected)
-    {
-        var conversations = GetContent()?.conversations;
-        if (conversations == null) return false;
-        for (int i = 0; i < conversations.Count; i++)
-            if (!collected($"radio-chat:{i}:{conversations[i].title}")) return true;
-        return false;
     }
 
     void SetVisible(bool visible)

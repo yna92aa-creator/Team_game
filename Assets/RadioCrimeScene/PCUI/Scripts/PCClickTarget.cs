@@ -120,7 +120,9 @@ public class PCClickTarget : MonoBehaviour
         Vector3 center = r != null ? r.bounds.center : transform.position;
         var toDisable = FirstPersonDetective.Instance != null
             ? new MonoBehaviour[] { FirstPersonDetective.Instance } : null;
-        PCMessageUI.Get().Open(content, toDisable, center, this, Clean(name) == StudioMonitorName);
+        bool studio = Clean(name) == StudioMonitorName;
+        PCMessageUI.Get().Open(content, toDisable, center, this, studio);
+        DetectiveNotebook.RecordRadioDevice("radio-pc:" + name, studio ? "라디오룸 컴퓨터" : "작가실 컴퓨터");
     }
 
     internal static void PlayClickSound() => FirstPersonDetective.PlayInteractionSound("ComputerMouseClick");

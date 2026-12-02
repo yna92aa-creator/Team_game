@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -525,8 +524,6 @@ public class PhoneUI : MonoBehaviour
     {
         var conv = content.conversations[index];
         threadTitle.text = conv.title;
-        DetectiveNotebook.Record($"radio-chat:{index}:{conv.title}", $"휴대폰 대화 · {conv.title}",
-            string.Join("\n\n", conv.messages.Select(m => $"{m.date} {m.time} {m.sender}\n{m.text}".Trim())));
         SetPage(threadPage);
         FillBubbles(threadContent, conv, SW, 500f, 45, 29);
         Canvas.ForceUpdateCanvases();

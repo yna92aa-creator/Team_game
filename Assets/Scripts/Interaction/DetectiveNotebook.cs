@@ -98,6 +98,12 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         entries.Add(id, new Evidence { title = title, details = details, images = images, reopen = reopen, testimony = testimony });
     }
 
+    internal static void RecordRadioDevice(string id, string title)
+    {
+        if (SceneManager.GetActiveScene().path == FirstPersonDetective.RadioScenePath)
+            Record(id, title, "내용 확인은 사건 현장에서 가능");
+    }
+
     internal void Open()
     {
         if (active != null || DocumentViewer.IsOpen || PhotoZoom.IsOpen || PhotoViewer.IsShowing ||
@@ -112,6 +118,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         Cursor.visible = true;
         view.SetActive(true);
         testimonyPage = false;
+        radioPage = 0;
         ShowList();
     }
 
@@ -159,26 +166,58 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         ("gym:phone:cafe", "핸드폰(1)"), ("gym:phone:actor", "핸드폰(2)"),
         ("gym:Jam", "밤잼"), ("gym:Menu_In", "메뉴판"), ("gym:Waste", "쓰레기")
     };
-
+    static readonly string[] RadioStudioSlots =
+    {
+        "zoom:Studio_OnAirSign", "zoom:Soheui_WetHandkerchief",
+        "document:" + DocumentViewer.StudioBrokenUSB,
+        "document:" + DocumentViewer.StudioBroadcastChecklist,
+        "document:" + DocumentViewer.StudioScrapbook,
+        "document:" + DocumentViewer.StudioListenerReport,
+        "document:" + DocumentViewer.StudioArchive0520,
+        "document:" + DocumentViewer.SoheuiScript,
+        "document:" + DocumentViewer.SubDJTermination,
+        "document:" + DocumentViewer.SubDJBadge,
+        "document:" + DocumentViewer.SubDJCamera,
+        "document:" + DocumentViewer.SubDJNotebook,
+        "document:" + DocumentViewer.SubDJCueSheets,
+        "document:" + DocumentViewer.SubDJDoorNotice
+    };
+    static readonly string[] RadioWritersSlots =
+    {
+        "document:" + DocumentViewer.Receipt,
+        "document:" + DocumentViewer.Contract,
+        "document:" + DocumentViewer.Approval,
+        "document:" + DocumentViewer.Resignation,
+        "document:" + DocumentViewer.WriterResignation,
+        "document:" + DocumentViewer.TodayCueSheet,
+        "document:" + DocumentViewer.OldCueSheet,
+        "document:" + DocumentViewer.StoreReceipt,
+        "document:" + DocumentViewer.BusinessCards,
+        "document:" + DocumentViewer.WritersWhiteboard,
+        "document:" + DocumentViewer.WritersBinders,
+        "rfid:0", "rfid:1"
+    };
     RectTransform leftCards, rightCards, statements;
     GameObject spread, nextPage, previousPage, testimonyHeading;
     ScrollRect leftScroll, rightScroll, statementScroll;
     bool testimonyPage;
+    int radioPage;
     List<Evidence> overflowEvidence = new();
 
     void ShowList()
     {
         bool hotel = gameObject.scene.path == OpeningSequence.HotelGymScenePath;
         if (hotel) testimonyPage = false;
+        bool radio = gameObject.scene.path == FirstPersonDetective.RadioScenePath;
         heading.text = NotebookTitle;
-        heading.gameObject.SetActive(!testimonyPage);
-        testimonyHeading.SetActive(testimonyPage);
+        heading.gameObject.SetActive(radio || !testimonyPage);
+        testimonyHeading.SetActive(!radio && testimonyPage);
         back.SetActive(false);
         scroll.gameObject.SetActive(false);
         spread.SetActive(true);
-        leftScroll.gameObject.SetActive(!testimonyPage || gameObject.scene.path == OpeningSequence.TeamGameScenePath);
-        rightScroll.gameObject.SetActive(!testimonyPage);
-        statementScroll.gameObject.SetActive(testimonyPage);
+        leftScroll.gameObject.SetActive(radio || !testimonyPage || gameObject.scene.path == OpeningSequence.TeamGameScenePath);
+        rightScroll.gameObject.SetActive(radio || !testimonyPage);
+        statementScroll.gameObject.SetActive(!radio && testimonyPage);
         nextPage.SetActive(!hotel && !testimonyPage);
         previousPage.SetActive(testimonyPage);
         ClearChildren(leftCards);
@@ -186,8 +225,60 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         ClearChildren(statements);
 
         cases.TryGetValue(gameObject.scene.path, out var entries);
+        counter.gameObject.SetActive(false);   // 수집 현황은 01·03 사건 페이지에서만 표시
+        if (radio)
+            DrawRadioPages(entries);
+        else
+            DrawCasePages(entries);
+
+        Canvas.ForceUpdateCanvases();
+        foreach (var page in new[] { leftScroll, rightScroll, statementScroll })
+        {
+            page.StopMovement();
+            page.verticalNormalizedPosition = 1f;
+        }
+    }
+
+    void DrawRadioPages(Dictionary<string, Evidence> entries)
+    {
+        const int cardsPerSide = 6;
+        var studioCards = new List<Evidence>();
+        var writersCards = new List<Evidence>();
+        AddRadioSlots(studioCards, RadioStudioSlots, entries);
+        AddRadioSlots(writersCards, RadioWritersSlots, entries);
+
+        if (entries != null)
+            foreach (var pair in entries)
+            {
+                string id = pair.Key;
+                if (Array.IndexOf(RadioStudioSlots, id) < 0 &&
+                    Array.IndexOf(RadioWritersSlots, id) < 0)
+                    writersCards.Add(pair.Value);
+            }
+
+        int totalPages = Mathf.CeilToInt(Mathf.Max(studioCards.Count, writersCards.Count) / (float)cardsPerSide);
+        heading.text = $"{NotebookTitle} ({radioPage + 1}/{totalPages})";
+        previousPage.SetActive(radioPage > 0);
+        nextPage.SetActive(radioPage < totalPages - 1);
+
+        int first = radioPage * cardsPerSide;
+        int end = first + cardsPerSide;
+        DrawCards(leftCards, studioCards, Mathf.Min(first, studioCards.Count), Mathf.Min(end, studioCards.Count));
+        DrawCards(rightCards, writersCards, Mathf.Min(first, writersCards.Count), Mathf.Min(end, writersCards.Count));
+    }
+
+    static void AddRadioSlots(List<Evidence> records, string[] ids, Dictionary<string, Evidence> entries)
+    {
+        foreach (string id in ids)
+            records.Add(entries != null && entries.TryGetValue(id, out var item)
+                ? item : new Evidence { title = "?", placeholder = true });
+    }
+
+    void DrawCasePages(Dictionary<string, Evidence> entries)
+    {
         var records = new List<Evidence>();
         bool professor = gameObject.scene.path == OpeningSequence.TeamGameScenePath;
+        bool hotel = gameObject.scene.path == OpeningSequence.HotelGymScenePath;
         if (!testimonyPage && (professor || hotel))
         {
             foreach (var slot in hotel ? HotelSlots : ProfessorSlots)
@@ -255,13 +346,6 @@ internal sealed class DetectiveNotebook : MonoBehaviour
             overflowEvidence = professor && records.Count > cardsPerSpread
                 ? records.GetRange(cardsPerSpread, records.Count - cardsPerSpread) : new List<Evidence>();
         }
-
-        Canvas.ForceUpdateCanvases();
-        foreach (var page in new[] { leftScroll, rightScroll, statementScroll })
-        {
-            page.StopMovement();
-            page.verticalNormalizedPosition = 1f;
-        }
     }
 
     void DrawCards(RectTransform page, List<Evidence> records, int start, int end)
@@ -285,7 +369,10 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         button.transition = Selectable.Transition.None;
         button.onClick.AddListener(() =>
         {
-            testimonyPage = forward;
+            if (gameObject.scene.path == FirstPersonDetective.RadioScenePath)
+                radioPage += forward ? 1 : -1;
+            else
+                testimonyPage = forward;
             ShowList();
         });
         return area.gameObject;
@@ -585,6 +672,11 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         spread = spreadRect.gameObject;
         leftScroll = MakePageScroll(spreadRect, "Left evidence", .052f, .16f, .47f, .76f, out leftCards);
         rightScroll = MakePageScroll(spreadRect, "Right evidence", .533f, .16f, .95f, .76f, out rightCards);
+        if (gameObject.scene.path == FirstPersonDetective.RadioScenePath)
+        {
+            leftScroll.enabled = false;
+            rightScroll.enabled = false;
+        }
         statementScroll = MakePageScroll(spreadRect, "Testimony", .533f, .16f, .95f, .76f, out statements);
         var title = DeductionSubmissionUI.Rect("Testimony title", spreadRect, .535f, .79f, .83f, .96f);
         AddLabel(title, TestimonyTitle, 24).fontStyle = FontStyle.Bold;
