@@ -839,6 +839,10 @@ PrefabInstance:
       propertyPath: m_Intensity
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -3059918069457676742, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.036000222
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: -8125222193592943362, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
