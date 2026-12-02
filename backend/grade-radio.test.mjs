@@ -39,21 +39,26 @@ test('cafe checks the suspect and clear keyword answers without Gemini', async (
 
 test('cafe sends only unresolved answers to Gemini', async () => {
     const contradictory = { id: 2, answer: '바꿔치기된 약을 복용하고 사망했다? 아니다. 알레르기로 사망했다.' };
-    const paraphrase = { id: 3, answer: '사진에는 분할 홈이 보였는데 발견한 쪽에는 없었다. 내용물이 교체된 것이다.' };
-    const answers = [cafeSubmission.answers[0], contradictory, paraphrase, cafeSubmission.answers[3]];
+    const incomplete = { id: 3, answer: '사진에는 분할 홈이 보였는데 발견한 쪽에는 없었다.' };
+    const answers = [cafeSubmission.answers[0], contradictory, incomplete, cafeSubmission.answers[3]];
     let calls = 0;
     const result = await gradeCafeQuiz({ ...cafeSubmission, answers }, {
         apiKey: 'test',
         fetchGemini: async (_url, request) => {
             calls++;
             const prompt = JSON.parse(request.body);
-            assert.deepEqual(JSON.parse(prompt.contents[0].parts[0].text), { answers: [contradictory, paraphrase] });
+            assert.deepEqual(JSON.parse(prompt.contents[0].parts[0].text), { answers: [contradictory, incomplete] });
             assert.match(prompt.systemInstruction.parts[0].text, /알레르기를 사인으로 주장하면 오답/);
-            return verdictResponse({ id: 3, correct: true }, { id: 2, correct: false });
+            return verdictResponse({ id: 3, correct: false, partial: true }, { id: 2, correct: false });
         },
     });
     assert.equal(calls, 1);
-    assert.deepEqual(result.verdicts, [1, 2, 3, 4].map(id => ({ id, correct: id !== 2 })));
+    assert.deepEqual(result.verdicts, [
+        { id: 1, correct: true },
+        { id: 2, correct: false },
+        { id: 3, correct: false, partial: true },
+        { id: 4, correct: true },
+    ]);
 });
 
 test('grades only the requested subset in a single Gemini call', async () => {
@@ -203,18 +208,29 @@ test('professor grading keeps Gemini approvals and checks rejected short answers
             { id: 2, answer: '교수가 학생의 푸른 바다의 비밀을 베껴 문학 대회에서 상을 받았다' },
             { id: 3, answer: '전국문학상 대상' },
             { id: 4, answer: '밤 １０：１３ 이후' },
-            { id: 5, answer: '비상구로 올라오지 않았다' },
+            { id: 5, answer: '비상 출입구' },
         ],
     };
     const results = Object.fromEntries([1, 2, 3, 4, 5].map(id =>
         ['q' + id, { correct: id <= 2, reason: '내부 근거' }]));
+    results.q5.partial = true;
     const { verdicts } = await gradeProfessorQuiz(payload, {
         apiKey: 'test',
         fetchGemini: async () => geminiResponse(JSON.stringify({
             results, score: 2, passed: false, feedback: '기록을 다시 살펴보게.',
         })),
     });
-    assert.deepEqual(verdicts.map(({ correct }) => correct), [true, true, true, true, false]);
+    assert.deepEqual(verdicts, [1, 2, 3, 4, 5].map(id => ({ id, correct: true })));
+
+    payload.answers[2].answer = '전국문학상 트로피';
+    results.q3.partial = true;
+    const incomplete = await gradeProfessorQuiz(payload, {
+        apiKey: 'test',
+        fetchGemini: async () => geminiResponse(JSON.stringify({
+            results, score: 2, passed: false, feedback: '기록을 다시 살펴보게.',
+        })),
+    });
+    assert.deepEqual(incomplete.verdicts[2], { id: 3, correct: false, partial: true });
 });
 
 

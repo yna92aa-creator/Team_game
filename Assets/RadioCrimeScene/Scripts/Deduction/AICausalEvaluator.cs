@@ -35,7 +35,7 @@ public static class AICausalEvaluator
     }
 
     public static Dictionary<int, bool> ParseQuiz(string json, IReadOnlyDictionary<int, string> requested,
-        bool allowRadioPartialCredit, out HashSet<int> partialCredit)
+        out HashSet<int> partialCredit)
     {
         var root = JObject.Parse(json, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
         partialCredit = new HashSet<int>();
@@ -53,7 +53,7 @@ public static class AICausalEvaluator
             bool isCorrect = (bool)item["correct"];
             var partial = item["partial"];
             if (item.Count != (partial == null ? 2 : 3)
-                || (partial != null && (!allowRadioPartialCredit || id < 2 || id > 5
+                || (partial != null && (id < 2 || id > 5
                     || isCorrect || partial.Type != JTokenType.Boolean || !(bool)partial)))
                 return null;
             if (partial != null) partialCredit.Add(id);

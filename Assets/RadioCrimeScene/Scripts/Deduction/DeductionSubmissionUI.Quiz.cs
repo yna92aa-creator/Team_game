@@ -265,14 +265,14 @@ sealed partial class DeductionSubmissionUI
         quizVerdict.color = passed ? (Color)new Color32(180, 198, 166, 255) : Accent;
         quizRetry.gameObject.SetActive(!passed);
         quizOtherCase.gameObject.SetActive(passed);
-        quizSummary.text = partialCredit.Count > 0 ? $"점수 {score + partialCredit.Count * 0.5m:0.#} / {total}" : $"정답 {score} / {total}";
+        quizSummary.text = quiz.UsesRadioGrading && partialCredit.Count > 0 ? $"점수 {score + partialCredit.Count * 0.5m:0.#} / {total}" : $"정답 {score} / {total}";
         float verdictWidth = quizVerdict.GetPreferredValues(quizVerdict.text).x;
         quizSummary.rectTransform.offsetMin = new Vector2(verdictWidth + 24f, 0);
         for (int i = 0; i < quizMarks.Length; i++)
         {
             bool ok = i == 0 ? culpritCorrect : answersCorrect[i - 1];
             bool partial = partialCredit.Contains(i + 1);
-            quizMarks[i].text = ok ? "정답" : partial ? "부분 정답" : "오답";
+            quizMarks[i].text = ok ? "정답" : partial ? "보완 필요" : "오답";
             quizMarks[i].color = ok ? (Color)new Color32(180, 198, 166, 255) : partial ? Muted : Accent;
         }
         quizFeedback.text = passed ? "훌륭하군. 사건의 진상을 밝혀냈네."

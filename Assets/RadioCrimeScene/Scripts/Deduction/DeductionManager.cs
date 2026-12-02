@@ -213,7 +213,7 @@ public sealed class DeductionManager : MonoBehaviour
             yield return operation;
             if (pending.result == UnityWebRequest.Result.Success)
             {
-                try { verdicts = AICausalEvaluator.ParseQuiz(pending.downloadHandler.text, unresolved, radio, out geminiPartialCredit); }
+                try { verdicts = AICausalEvaluator.ParseQuiz(pending.downloadHandler.text, unresolved, out geminiPartialCredit); }
                 catch (Newtonsoft.Json.JsonException) { }
             }
             else if (pending.responseCode == 0 && pending.error == "Request timeout")
