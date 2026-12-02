@@ -187,7 +187,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
         if (captured == null || captured.width != w || captured.height != h)
         {
             if (captured != null) captured.Release();
-            captured = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8, name = "FlatCapture_" + name };
+            captured = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1, name = "FlatCapture_" + name };   // URP에서 다중 샘플 캔버스는 렌더 오류를 일으켜 끈다
         }
 
         // 3) 이 물건만 보이게 잠깐 다른 레이어로 옮겨 촬영
@@ -210,7 +210,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
         cam.cullingMask = 1 << CaptureLayer;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0f, 0f, 0f, 0f);                     // 배경 투명
-        cam.allowHDR = false; cam.allowMSAA = true;
+        cam.allowHDR = false; cam.allowMSAA = false;
         cam.targetTexture = captured;
         Light fill = null;
         if (previewFillIntensity > 0f)
@@ -247,7 +247,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
         if (captured == null || captured.width != captureSize.x || captured.height != captureSize.y)
         {
             if (captured != null) captured.Release();
-            captured = new RenderTexture(captureSize.x, captureSize.y, 24) { antiAliasing = 8, name = "PhotoCapture_" + name };
+            captured = new RenderTexture(captureSize.x, captureSize.y, 24) { antiAliasing = 1, name = "PhotoCapture_" + name };
         }
 
         var go = new GameObject("PhotoCaptureCamera");

@@ -932,11 +932,15 @@ public partial class MailApp : MonoBehaviour
         pwField.textComponent = t; pwField.placeholder = p; pwField.targetGraphic = fImg;
         pwField.lineType = InputField.LineType.SingleLine;
         pwField.contentType = showPassword ? InputField.ContentType.Standard : InputField.ContentType.Password;
-        pwField.onValidateInput = (_, __, character) =>
+        pwField.onValidateInput = (_, __, character) => WifiKey(character);
+        pwField.onValueChanged.AddListener(value =>
         {
-            char upper = character >= 'a' && character <= 'z' ? char.ToUpperInvariant(character) : character;
-            return (upper >= 'A' && upper <= 'Z') || (upper >= '0' && upper <= '9') ? upper : '\0';
-        };
+            var normalized = NormalizeWifiPassword(value);
+            if (normalized == value) return;
+            int caret = NormalizeWifiPassword(value.Substring(0, Mathf.Clamp(pwField.caretPosition, 0, value.Length))).Length;
+            pwField.SetTextWithoutNotify(normalized);
+            pwField.caretPosition = caret;
+        });
         pwField.asteriskChar = '●';
         cy += 46f + 14f;
 
@@ -1030,10 +1034,46 @@ public partial class MailApp : MonoBehaviour
         pwField.ActivateInputField();
     }
 
+    static char WifiKey(char character)
+    {
+        if (character >= '0' && character <= '9') return character;
+        if (character >= 'a' && character <= 'z') return char.ToUpperInvariant(character);
+        if (character >= 'A' && character <= 'Z') return character;
+        const string hangul = "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡㅃㅉㄸㄲㅆㅒㅖ";
+        const string keys = "QWERTYUIOPASDFGHJKLZXCVBNMQWERTOP";
+        int index = hangul.IndexOf(character);
+        // Preserve composed syllables until the change handler can expand their keystrokes.
+        return index >= 0 ? keys[index] : character >= '가' && character <= '힣' ? character : '\0';
+    }
+
+    static string NormalizeWifiPassword(string value)
+    {
+        const string leading = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+        string[] vowels = { "K", "O", "I", "O", "J", "P", "U", "P", "H", "HK", "HO", "HL", "Y", "N", "NJ", "NP", "NL", "B", "M", "ML", "L" };
+        string[] endings = { "", "R", "R", "RT", "S", "SW", "SG", "E", "F", "FR", "FA", "FQ", "FT", "FX", "FV", "FG", "A", "Q", "QT", "T", "T", "D", "W", "C", "Z", "X", "V", "G" };
+        var result = new System.Text.StringBuilder(value.Length);
+        foreach (char character in value)
+        {
+            if (character >= '가' && character <= '힣')
+            {
+                int syllable = character - '가';
+                result.Append(WifiKey(leading[syllable / 588]));
+                result.Append(vowels[syllable / 28 % 21]);
+                result.Append(endings[syllable % 28]);
+            }
+            else
+            {
+                char key = WifiKey(character);
+                if (key != '\0') result.Append(key);
+            }
+        }
+        return result.ToString();
+    }
+
     void SubmitPassword()
     {
         if (formWifi == null || pwField == null) return;
-        string input = pwField.text.Trim();
+        string input = NormalizeWifiPassword(pwField.text);
         if (formWifi == correctWifi && input == correctPassword)
         {
             ConnectedWifi = formWifi;
