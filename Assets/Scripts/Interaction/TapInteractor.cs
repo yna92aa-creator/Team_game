@@ -65,6 +65,12 @@ public class TapInteractor : MonoBehaviour
         if (!Physics.Raycast(ray, out var hit, Mathf.Max(reach, DistantTapReach), layers, QueryTriggerInteraction.Ignore)) return null;
 
         var target = hit.collider.GetComponentInParent<IInteractable>();
+        if (target is SlidingDrawer drawer && drawer.IsOpen && hit.distance <= reach &&
+            gameObject.scene.path == OpeningSequence.TeamGameScenePath && Vector3.Dot(hit.normal, Vector3.up) > .5f)
+        {
+            var contents = EvidenceInsideDrawer(ray, hit, drawer);
+            if (contents != null) return contents;
+        }
         if (target is DialogueTarget dialogue && hit.distance <= reach)
         {
             string phoneName = dialogue.name == "Hall_Student" ? "Bench_Phone"
@@ -74,6 +80,21 @@ public class TapInteractor : MonoBehaviour
         }
         if (hit.distance > reach && !(target is PhotoViewer viewer && viewer.AllowDistantTap)) return null;
         return target;
+    }
+
+    PhotoViewer EvidenceInsideDrawer(Ray ray, RaycastHit drawerHit, SlidingDrawer drawer)
+    {
+        PhotoViewer evidence = null;
+        float nearest = Mathf.Min(reach, drawerHit.distance + .24f);
+        foreach (var hit in Physics.RaycastAll(ray, nearest, layers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider == drawerHit.collider || hit.distance >= nearest)
+                continue;
+            nearest = hit.distance;
+            var candidate = hit.collider.GetComponentInParent<PhotoViewer>();
+            evidence = candidate && candidate.transform.IsChildOf(drawer.transform) ? candidate : null;
+        }
+        return evidence;
     }
 
     PortablePhone.PortablePhoneTarget NearbyPhone(Ray ray, DialogueTarget dialogue, string phoneName)

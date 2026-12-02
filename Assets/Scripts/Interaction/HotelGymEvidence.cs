@@ -36,6 +36,10 @@ public sealed class HotelGymEvidence : MonoBehaviour
     bool EvidenceOpen => selected >= 0 || floorShotOpen;
     Renderer lipstick;
     readonly List<Renderer> floorClueProps = new();
+    readonly List<Renderer> floorOutlineProps = new();
+    readonly List<Renderer> magazineProps = new();
+    static bool IsMagazineProp(string name) =>
+        name is "Magazine_Interview" or "Ad" or "book" or "bookcover" or "left" or "right" or "Cup_Lip" or "Check_Ccke";
     const float ScreenFill = 0.9f;
     const float AnimationSeconds = 0.22f;
     float openedAt;
@@ -108,7 +112,15 @@ public sealed class HotelGymEvidence : MonoBehaviour
                     break;
             }
 
-            string clueName = filter.name == "Note" ? "Note_Note" : filter.name;
+            if ((filter.name is "Note" or "Note_Note" or "DrugCase_1" or "DrugCase_2") &&
+                filter.TryGetComponent<Renderer>(out var floorProp))
+                floorOutlineProps.Add(floorProp);
+
+            bool magazineProp = IsMagazineProp(filter.name);
+            if (magazineProp && filter.TryGetComponent<Renderer>(out var magazineRenderer))
+                magazineProps.Add(magazineRenderer);
+            string clueName = magazineProp ? "Magazine_Interview" :
+                filter.name == "Note" ? "Note_Note" : filter.name;
             int index = Array.FindIndex(clues, clue => clue.objectName == clueName);
             if (index >= 0)
                 filter.gameObject.AddComponent<HotelGymClue>().Initialize(this, index);
@@ -174,6 +186,28 @@ public sealed class HotelGymEvidence : MonoBehaviour
         caseMenu = new DeductionEntryUI(transform, ToggleDeduction, OpenCaseReport, OpenCaseBriefings);
         TeamGameSoundSettings.BuildForEpisode(this, () => !EvidenceOpen && !deduction.IsOpen);
         walker.IsOverSceneMenu = caseMenu.Contains;
+    }
+
+    internal Vector3 GetPromptPosition(int index, Vector3 fallback)
+    {
+        if (clues[index].objectName != "Magazine_Interview" || magazineProps.Count == 0)
+            return fallback;
+
+        Bounds bounds = magazineProps[0].bounds;
+        foreach (var prop in magazineProps)
+            bounds.Encapsulate(prop.bounds);
+        return bounds.center;
+    }
+
+    internal void DrawClueOutline(Camera camera, int index, HotelGymClue clue)
+    {
+        if (clues[index].objectName == "Magazine_Interview")
+        {
+            foreach (var prop in magazineProps)
+                walker.DrawClueOutline(camera, prop);
+        }
+        else
+            walker.DrawClueOutline(camera, clue);
     }
 
     internal void Open(int index, Renderer subject)
@@ -351,6 +385,12 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
         showFloorPrompt = PointsAtFloorClues(ray);
         if (showFloorPrompt && mouse.leftButton.wasPressedThisFrame) OpenFloorShot();
+        else if (showFloorPrompt && (!locked || interactor.GetTargetAtCenter() == null))
+        {
+            walker.DrawClueOutline(camera, lipstick);
+            foreach (var prop in floorOutlineProps)
+                walker.DrawClueOutline(camera, prop);
+        }
     }
 
     void Update()

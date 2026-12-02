@@ -124,8 +124,11 @@ public class FirstPersonWalker : MonoBehaviour
 
     internal void SetWalkableSurface(Collider surface) => walkableSurface = surface;
 
-    void LateUpdate() =>
+    void LateUpdate()
+    {
         FirstPersonDetective.UpdateWalkingAudio(walkingAudio, walkingThisFrame, ref walkingAudioStarted);
+        DrawInvestigationOutline();
+    }
 
     void Update()
     {
@@ -276,12 +279,22 @@ public class FirstPersonWalker : MonoBehaviour
         var target = interactor ? interactor.GetTargetAtCenter() : null;
         bool canInteract = target != null;
         var center = FirstPersonDetective.DrawInteractionReticle(canInteract);
-        if (target is HingedDoor door)
+        if (gameObject.scene.path == OpeningSequence.TeamGameScenePath &&
+            (target is PhotoViewer || target is SlidingDrawer))
+        {
+            string caption = target is SlidingDrawer drawer
+                ? (drawer.IsOpen ? "서랍 닫기" : "서랍 열기")
+                : "증거 조사";
+            FirstPersonDetective.DrawInteractionLabel(center, caption, ref interactionHint);
+        }
+        else if (target is HingedDoor door)
             FirstPersonDetective.DrawInteractionLabel(center, door.IsOpen ? "문닫기" : "문열기", ref interactionHint);
         else if (isHotelGym && target is Component item && interactor.ViewCamera is Camera camera && camera)
         {
             Vector3 position = item.TryGetComponent<Renderer>(out var renderer) ? renderer.bounds.center
                 : item.TryGetComponent<Collider>(out var collider) ? collider.bounds.center : item.transform.position;
+            if (item is HotelGymClue clue)
+                position = clue.PromptPosition(position);
             FirstPersonDetective.DrawInvestigationLabel(camera, position, ref interactionHint);
         }
         else if (canInteract && !isHotelGym)
@@ -289,6 +302,32 @@ public class FirstPersonWalker : MonoBehaviour
         GUI.Label(new Rect(0, Screen.height - 40, Screen.width, 30),
             "WASD 이동   Shift 달리기   마우스 시점   Esc 커서 표시", mouseHint);
     }
+
+    readonly InvestigationOutline outline = new();
+
+    void DrawInvestigationOutline()
+    {
+        if (!UsesDesktopMouse || Cursor.lockState != CursorLockMode.Locked ||
+            (gameObject.scene.path != OpeningSequence.TeamGameScenePath && !isHotelGym) ||
+            PortablePhone.PhoneUI.IsOpen || CaseReportHUD.IsOpen || TeamGameSoundSettings.IsOpen ||
+            PhotoViewer.IsShowing || DialogueTarget.IsTalking || MailApp.IsOpen || InspectTarget.Active != null ||
+            !interactor || !interactor.ViewCamera)
+            return;
+
+        var target = interactor.GetTargetAtCenter();
+        if (!(target is Component item) || !item || target is DialogueTarget ||
+            (target is HingedDoor && item.name == "Office_Door_Hinge"))
+            return;
+
+        if (item is HotelGymClue clue)
+            clue.DrawOutline(interactor.ViewCamera);
+        else
+            outline.Draw(interactor.ViewCamera, item);
+    }
+
+    internal void DrawClueOutline(Camera camera, Component clue) => outline.Draw(camera, clue);
+
+    void OnDestroy() => outline.Release();
 
     void HeadBob()
     {

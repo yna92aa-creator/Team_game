@@ -11,5 +11,9 @@ public sealed class HotelGymClue : MonoBehaviour, IInteractable
         index = clueIndex;
     }
 
+    internal Vector3 PromptPosition(Vector3 fallback) => evidence.GetPromptPosition(index, fallback);
+
+    internal void DrawOutline(Camera camera) => evidence.DrawClueOutline(camera, index, this);
+
     public void Interact() => evidence.Open(index, GetComponent<Renderer>());
 }
