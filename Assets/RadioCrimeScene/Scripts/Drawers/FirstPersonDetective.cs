@@ -110,8 +110,11 @@ public class FirstPersonDetective : MonoBehaviour
         if (GetComponent<MobileTouchControls>() == null) gameObject.AddComponent<MobileTouchControls>();
     }
 
+    readonly InvestigationOutline outline = new();
+
     void OnDestroy()
     {
+        outline.Release();
         if (Instance == this) Instance = null;
     }
 
@@ -466,6 +469,21 @@ public class FirstPersonDetective : MonoBehaviour
     void LateUpdate()
     {
         UpdateWalkingAudio(_walkingAudio, _walkingThisFrame, ref _walkingAudioStarted);
+        if (gameObject.scene.path == RadioScenePath && _cam && !MobileTouchControls.Active &&
+            Cursor.lockState == CursorLockMode.Locked && !AnyOpen && !IsRoomPromptOpen &&
+            !IsDeductionOpen && !TeamGameSoundSettings.IsOpen &&
+            RaycastInteractable(_cam.ViewportPointToRay(new Vector3(.5f, .5f, 0)), out var hit) &&
+            DescribeTarget(hit.collider) != null)
+        {
+            var collider = hit.collider;
+            Component item = collider.GetComponentInParent<PhoneClickTarget>();
+            if (!item) item = collider.GetComponentInParent<DocumentClickTarget>();
+            if (!item) item = collider.GetComponentInParent<PCClickTarget>();
+            if (!item) item = collider.GetComponentInParent<PhotoZoom>();
+            if (!item) item = collider.GetComponentInParent<RFIDUsbTarget>();
+            if (!item) item = collider.GetComponentInParent<DrawerToggle>();
+            if (item) outline.Draw(_cam, item);
+        }
         _deductionEntry?.SetVisible(_deduction == null || !_deduction.IsReportOpen,
             MobileTouchControls.Active, IsDeductionOpen);
     }
