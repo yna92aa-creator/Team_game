@@ -188,6 +188,17 @@ public sealed class HotelGymEvidence : MonoBehaviour
         walker.IsOverSceneMenu = caseMenu.Contains;
     }
 
+    internal Vector3 GetPromptPosition(int index, Vector3 fallback)
+    {
+        if (clues[index].objectName != "Magazine_Interview" || magazineProps.Count == 0)
+            return fallback;
+
+        Bounds bounds = magazineProps[0].bounds;
+        foreach (var prop in magazineProps)
+            bounds.Encapsulate(prop.bounds);
+        return bounds.center;
+    }
+
     internal void DrawClueOutline(Camera camera, int index, HotelGymClue clue)
     {
         if (clues[index].objectName == "Magazine_Interview")

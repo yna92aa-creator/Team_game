@@ -293,6 +293,8 @@ public class FirstPersonWalker : MonoBehaviour
         {
             Vector3 position = item.TryGetComponent<Renderer>(out var renderer) ? renderer.bounds.center
                 : item.TryGetComponent<Collider>(out var collider) ? collider.bounds.center : item.transform.position;
+            if (item is HotelGymClue clue)
+                position = clue.PromptPosition(position);
             FirstPersonDetective.DrawInvestigationLabel(camera, position, ref interactionHint);
         }
         else if (canInteract && !isHotelGym)
