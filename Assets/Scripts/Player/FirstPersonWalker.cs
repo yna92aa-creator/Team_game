@@ -108,15 +108,29 @@ public class FirstPersonWalker : MonoBehaviour
     }
 
     Collider entryWalkableSurface;
+    Vector3 entryPosition;
+    Vector3 entryDirection;
+    float entryFieldOfView;
 
     internal void SetEntryView(Vector3 position, Vector3 direction, float height, float fieldOfView, Collider approach)
     {
         entryWalkableSurface = approach;
+        entryPosition = position;
+        entryDirection = direction;
+        entryFieldOfView = fieldOfView;
+        verticalVelocity = 0f;
+        targetYaw = yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(direction, Vector3.up)).eulerAngles.y;
         eyeHeight = height;
+        var character = GetComponent<CharacterController>();
+        bool wasEnabled = character.enabled;
+        character.enabled = false;
         transform.SetPositionAndRotation(position, Quaternion.LookRotation(Vector3.ProjectOnPlane(direction, Vector3.up)));
+        character.enabled = wasEnabled;
+        Physics.SyncTransforms();
         if (!cameraRoot) return;
 
         float entryPitch = -Mathf.Asin(direction.normalized.y) * Mathf.Rad2Deg;
+        targetPitch = pitch = entryPitch;
         cameraRoot.SetLocalPositionAndRotation(Vector3.up * height, Quaternion.Euler(entryPitch, 0f, 0f));
         var camera = cameraRoot.GetComponentInChildren<Camera>();
         if (camera) camera.fieldOfView = fieldOfView;
@@ -133,6 +147,8 @@ public class FirstPersonWalker : MonoBehaviour
     void Update()
     {
         walkingThisFrame = false;
+        if (isHotelGym && entryWalkableSurface && transform.position.y < entryPosition.y - 5f)
+            SetEntryView(entryPosition, entryDirection, eyeHeight, entryFieldOfView, entryWalkableSurface);
         Vector2 lookDelta = lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
         if (PortablePhone.PhoneUI.IsOpen || TeamGameSoundSettings.IsOpen) return;
         bool clicked = false;

@@ -146,6 +146,10 @@ public class PhoneUI : MonoBehaviour
         closing = false;
         statusLeft.text = c.carrier;
         batteryText.text = c.battery;
+        bool showConnections = c.myNumber != SoheuiNumber;
+        foreach (var icon in statusIcons)
+            if (icon.name == "icon_alarm" || icon.name == "icon_wifi")
+                icon.gameObject.SetActive(showConnections);
         lockTime.text = c.clock;
         lockDate.text = c.date;
         myNumberText.text = c.myNumber == TestPhoneNumber ? "" : "내 번호  " + c.myNumber;
@@ -493,24 +497,24 @@ public class PhoneUI : MonoBehaviour
         {
             int index = i;
             var conv = content.conversations[i];
-            var row = Img(listContent, "Row", 24, i * 150, 744, 136, rounded, Color.white, true);
+            var row = Img(listContent, "Row", 10, i * 174, 772, 160, rounded, Color.white, true);
             Btn(row, () => ShowThread(index));
 
-            var avatar = Img(row.transform, "Avatar", 22, 28, 80, 80, circle, new Color32(196, 186, 232, 255));
+            var avatar = Img(row.transform, "Avatar", 28, 37, 86, 86, circle, new Color32(196, 186, 232, 255));
             var initial = string.IsNullOrEmpty(conv.title) ? "?" : conv.title.Substring(0, 1);
-            Txt(avatar.transform, initial, 0, 0, 80, 80, 34, Color.white, TextAnchor.MiddleCenter, true);
+            Txt(avatar.transform, initial, 0, 0, 86, 86, 37, Color.white, TextAnchor.MiddleCenter, true);
 
-            Txt(row.transform, conv.title, 124, 20, 440, 46, 30, Dark, TextAnchor.MiddleLeft, true);
+            Txt(row.transform, conv.title, 140, 24, 420, 51, 43, Dark, TextAnchor.MiddleLeft, true);
             var last = conv.messages.Count > 0 ? conv.messages[conv.messages.Count - 1] : null;
             if (last != null)
             {
                 string body = last.text.Replace('\n', ' ');
                 if (conv.group && !last.sent && !string.IsNullOrEmpty(last.sender)) body = last.sender + ": " + body;
                 string preview = body.Length > 24 ? body.Substring(0, 24) + "…" : body;
-                Txt(row.transform, preview, 124, 70, 470, 40, 24, Gray, TextAnchor.MiddleLeft, false);
+                Txt(row.transform, preview, 140, 80, 602, 50, 34, Dark, TextAnchor.MiddleLeft, false);
                 // 날짜가 따로 있으면 목록에는 날짜를 보여 준다 (지난 대화는 휴대폰도 날짜로 표시)
                 string when = string.IsNullOrEmpty(last.date) ? last.time : ShortDate(last.date);
-                Txt(row.transform, when, 560, 22, 164, 40, 20, Gray, TextAnchor.MiddleRight, false);
+                Txt(row.transform, when, 546, 24, 198, 49, 33, Dark, TextAnchor.MiddleRight, false);
             }
         }
         SetPage(listPage);
@@ -521,7 +525,7 @@ public class PhoneUI : MonoBehaviour
         var conv = content.conversations[index];
         threadTitle.text = conv.title;
         SetPage(threadPage);
-        FillBubbles(threadContent, conv, SW, 500f, 45, 20);
+        FillBubbles(threadContent, conv, SW, 500f, 45, 29);
         Canvas.ForceUpdateCanvases();
         threadScroll.verticalNormalizedPosition = 0f;   // 최신 문자가 보이게 맨 아래로
     }
@@ -548,7 +552,7 @@ public class PhoneUI : MonoBehaviour
                 string label = LongDate(m.date);
                 float lw = label.Length * timeSize * 1.05f + 48f * k;
                 var pill = Img(parent, "DatePill", (width - lw) / 2, y, lw, 46f * k, rounded, new Color32(236, 234, 242, 255));
-                Txt(pill.transform, label, 0, 0, lw, 46f * k, timeSize, Gray, TextAnchor.MiddleCenter, false);
+                Txt(pill.transform, label, 0, 0, lw, 46f * k, timeSize, new Color32(100, 97, 112, 255), TextAnchor.MiddleCenter, false);
                 y += 46f * k + 24f * k;
             }
 
@@ -672,15 +676,15 @@ public class PhoneUI : MonoBehaviour
         screen = screenContent;
 
         // 상태 표시줄
-        statusLeft = Txt(screen, "", 48, 34, 220, 46, 30, Color.white, TextAnchor.MiddleLeft, true);
-        float ix = 498;
-        foreach (var n in new[] { "icon_alarm", "icon_wifi", "icon_signal" })
-        {
-            statusIcons.Add(Img(screen, n, ix, 42, 34, 34, Load(n), Color.white));
-            ix += 44;
-        }
-        batteryText = Txt(screen, "", ix, 34, 70, 46, 28, Color.white, TextAnchor.MiddleLeft, true);
-        statusIcons.Add(Img(screen, "icon_battery", ix + 66, 37, 44, 44, Load("icon_battery"), Color.white));
+        statusLeft = Txt(screen, "", 48, 38, 220, 55, 41, Color.white, TextAnchor.MiddleLeft, true);
+        statusIcons.Add(Img(screen, "icon_alarm", 414, 48.5f, 34, 34, Load("icon_alarm"), Color.white));
+        statusIcons.Add(Img(screen, "icon_wifi", 459, 45.5f, 52, 40,
+            Resources.Load<Sprite>("PortablePhoneUI/ref_icon_wifi"), Color.white));
+        statusIcons.Add(Img(screen, "icon_signal", 520, 42.5f, 56, 46,
+            Resources.Load<Sprite>("PortablePhoneUI/ref_icon_signal"), Color.white));
+        batteryText = Txt(screen, "", 587, 38, 94, 55, 38, Color.white, TextAnchor.MiddleLeft, true);
+        statusIcons.Add(Img(screen, "icon_battery", 684, 45, 76, 41,
+            Resources.Load<Sprite>("PortablePhoneUI/ref_icon_battery"), Color.white));
 
         // 잠금 화면: 아무 데나 누르면 홈으로
         lockPage = Page("LockPage");
@@ -703,7 +707,7 @@ public class PhoneUI : MonoBehaviour
         listPage = Page("MessageList");
         var listPanel = NewRect("Panel", listPage.transform);
         Place(listPanel, 0, 92, SW, SH - 92 - 200);
-        Txt(listPanel.transform, "메시지", 36, 22, 400, 60, 44, Dark, TextAnchor.MiddleLeft, true);
+        Txt(listPanel.transform, "메시지", 42, 14, 400, 78, 51, Dark, TextAnchor.MiddleLeft, true);
         myNumberText = Txt(listPanel.transform, "", 38, 84, 600, 36, 24, Gray, TextAnchor.MiddleLeft, false);
         listContent = NewRect("List", listPanel.transform);
         Place(listContent, 0, 140, SW, SH - 92 - 200 - 140);
@@ -715,7 +719,7 @@ public class PhoneUI : MonoBehaviour
         var backText = Txt(threadPanel.transform, "‹", 14, 8, 70, 80, 64, Dark, TextAnchor.MiddleCenter, false);
         backText.raycastTarget = true;
         Btn(backText, BackToMessageList, playTap: false);
-        threadTitle = Txt(threadPanel.transform, "", 88, 18, 640, 60, 34, Dark, TextAnchor.MiddleLeft, true);
+        threadTitle = Txt(threadPanel.transform, "", 88, 18, 640, 60, 43, Dark, TextAnchor.MiddleLeft, true);
 
         var viewport = NewRect("Viewport", threadPanel.transform);
         Place(viewport, 0, 100, SW, SH - 92 - 200 - 110);
@@ -739,8 +743,8 @@ public class PhoneUI : MonoBehaviour
         AddNavButton("nav_back", 560, Back, playTap: false);
 
         // 토스트 (잠깐 뜨는 안내 문구)
-        var tb = Img(screen, "Toast", 146, 1240, 500, 72, rounded, new Color(0.15f, 0.14f, 0.2f, 0.85f));
-        toastText = Txt(tb.transform, "", 0, 0, 500, 72, 26, Color.white, TextAnchor.MiddleCenter, false);
+        var tb = Img(screen, "Toast", (SW - 568f) * .5f, 1228, 568, 84, rounded, new Color(0.15f, 0.14f, 0.2f, 0.85f));
+        toastText = Txt(tb.transform, "", 18, 0, 532, 84, 37, Color.white, TextAnchor.MiddleCenter, false);
         toastBox = tb.gameObject;
         toastBox.SetActive(false);
 
@@ -763,22 +767,24 @@ public class PhoneUI : MonoBehaviour
         builtAppsKey = key;
         Clear(homeApps);
 
-        int n = list.Count;
-        // 네 개 이하면 예전과 똑같은 자리 (테스트폰 화면이 바뀌지 않게), 다섯 개면 조금 작게 촘촘히
-        float size = n <= 4 ? 128f : 112f;
-        float x0 = n <= 4 ? 56f : 40f;
-        float step = n <= 4 ? 184f : (SW - x0 * 2 - size) / (n - 1);
-        for (int k = 0; k < n; k++)
+        const float size = 128f, x0 = 56f, step = 184f;
+        int gallerySlot = list.IndexOf("gallery");
+        int settingsSlot = list.IndexOf("settings");
+        if (gallerySlot < 0) gallerySlot = 3;
+        else if (settingsSlot >= 0 && settingsSlot < gallerySlot) gallerySlot--;
+        int dockSlot = 0;
+        foreach (string id in list)
         {
-            string id = list[k];
-            float x = x0 + k * step, y = AppY + (128f - size) / 2f;
+            bool settings = id == "settings";
+            float x = x0 + (settings ? gallerySlot : dockSlot++) * step;
+            float y = settings ? AppY - 166f : AppY;
             Image icon;
             UnityAction action;
             switch (id)
             {
                 case "phone":
                     icon = Img(homeApps, "app_phone", x, y, size, size,
-                        Resources.Load<Sprite>("PortablePhoneUI/ref_app_phone"), Color.white, true);
+                        LoadHomeIcon("app_phone"), Color.white, true);
                     action = OpenCalls;
                     break;
                 case "message":  icon = AppIcon("app_message", x, y, size); action = ShowList; break;
@@ -794,7 +800,9 @@ public class PhoneUI : MonoBehaviour
     }
 
     Image AppIcon(string sprite, float x, float y, float size) =>
-        Img(homeApps, sprite, x, y, size, size, Load(sprite), Color.white, true);
+        Img(homeApps, sprite, x, y, size, size, LoadHomeIcon(sprite), Color.white, true);
+
+    static Sprite LoadHomeIcon(string name) => Resources.Load<Sprite>("PortablePhoneUI/ref_" + name);
 
     // 설정 앱: 그림 파일이 없어 코드로 톱니바퀴를 그린다
     Image SettingsIcon(float x, float y, float size)
