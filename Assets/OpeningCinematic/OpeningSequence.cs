@@ -102,7 +102,8 @@ public sealed class OpeningSequence : MonoBehaviour
     internal static readonly (string Title, string Description, string Photo, string ScenePath)[] CaseBriefings =
     {
         ("01. 카페 살인사건",
-            "촬영차 인근을 찾은 배우가 카페 밤구름에서 숨진 채 발견됐다.",
+            "촬영차 인근을 찾은 배우가 카페 밤구름에서 숨진 채 발견됐다. " +
+            "카페에 남겨진 단서를 모아 사건의 진상을 밝혀내라.",
             "OpeningCaseImages/HotelGym", HotelGymScenePath),
         ("02. 비 오는 밤의 라디오",
         "2026년 11월 24일, 비가 내리던 밤. " +
@@ -128,6 +129,8 @@ public sealed class OpeningSequence : MonoBehaviour
     const double OpeningPlaybackSpeed = 1.25;
     const float DoorSwingStart = .33f;
     const float OpeningMusicFadeSeconds = 1f;
+    const float FootstepMusicGain = .4f;
+    const float FootstepMusicRecoverySeconds = .24f;
     const float PlaqueStopSeconds = 3.3345f;
     const float PlaqueLookSeconds = 2.125f;
     const int WalkSamples = 256;
@@ -140,6 +143,7 @@ public sealed class OpeningSequence : MonoBehaviour
     const float PlaqueFirstPersonLookSeconds = 0f;
     const float PlaquePauseSeconds = PlaqueLookSeconds + PlaqueHandoffSeconds + PlaqueFirstPersonLookSeconds;
     double previousTime = -1;
+    double lastFootstepDspTime = double.NegativeInfinity;
     bool ready, waitingForTitleClick;
     readonly List<Material> temporaryMaterials = new List<Material>();
     readonly List<GameObject> suspendedSceneRoots = new List<GameObject>();
@@ -865,10 +869,6 @@ public sealed class OpeningSequence : MonoBehaviour
         focus.aperture.value = Mathf.Lerp(30, 5.6f, blur);
         focus.focalLength.value = Mathf.Lerp(22, 62, blur);
         focus.focusDistance.value = Mathf.Max(.1f, Vector3.Dot(focusTarget - position, rotation * Vector3.forward));
-
-        if (Application.isPlaying && time > previousTime)
-            PlayCues(time);
-        previousTime = time;
     }
 
     void FrameDeskGaze(int stage, float progress, float elapsed, ref Vector3 position, ref Quaternion rotation)
@@ -1057,7 +1057,8 @@ public sealed class OpeningSequence : MonoBehaviour
                             stepTime = plaqueArrival + PlaquePauseSeconds +
                                 (stepTime - plaqueArrival) / (1f + PlaqueDepartureSpeedBoost * .5f);
                     }
-                    Cue(start + stepTime, time, footstepClip, onFootstep);
+                    if (Cue(start + stepTime, time, footstepClip, onFootstep) && footstepClip)
+                        lastFootstepDspTime = AudioSettings.dspTime;
                 }
             if (i == 3)
             {
@@ -1095,13 +1096,14 @@ public sealed class OpeningSequence : MonoBehaviour
         doorMusicStartedAt = Time.unscaledTime;
     }
 
-    void Cue(double trigger, double time, AudioClip clip, UnityEvent callback, float volume = 1f)
+    bool Cue(double trigger, double time, AudioClip clip, UnityEvent callback, float volume = 1f)
     {
         if (trigger <= previousTime || trigger > time)
-            return;
+            return false;
         if (clip)
             audioSource.PlayOneShot(clip, volume);
         callback?.Invoke();
+        return true;
     }
 
     static float Ease(float start, float end, float value)
@@ -1629,6 +1631,7 @@ public sealed class OpeningSequence : MonoBehaviour
         titleZoomStartedAt = -1;
         dialogueStartedAt = -1;
         previousTime = 0;
+        lastFootstepDspTime = double.NegativeInfinity;
         if (doorMusic)
         {
             Destroy(doorMusic);
@@ -1676,17 +1679,24 @@ public sealed class OpeningSequence : MonoBehaviour
         }
         director.time = Math.Min(duration, director.time + elapsed * OpeningPlaybackSpeed);
         director.Evaluate();
+        double cueTime = director.time;
+        if (cueTime > previousTime)
+            PlayCues(cueTime);
+        previousTime = cueTime;
+
+        float sinceFootstep = (float)(AudioSettings.dspTime - lastFootstepDspTime);
+        float musicGain = Mathf.SmoothStep(FootstepMusicGain, 1f, sinceFootstep / FootstepMusicRecoverySeconds);
         if (musicSource)
         {
             double playedSeconds = director.time / OpeningPlaybackSpeed;
             float remaining = (float)(Math.Min(duration / OpeningPlaybackSpeed, musicSource.clip.length) - playedSeconds);
-            musicSource.volume = openingMusicVolume * Mathf.Clamp01(remaining / OpeningMusicFadeSeconds);
+            musicSource.volume = openingMusicVolume * musicGain * Mathf.Clamp01(remaining / OpeningMusicFadeSeconds);
         }
         if (doorMusic)
         {
             float x = Mathf.Clamp01((Time.unscaledTime - doorMusicStartedAt) / DoorMusicCrossfadeSeconds);
             float left = (float)((duration - director.time) / OpeningPlaybackSpeed);
-            doorMusic.volume = openingMusicVolume * x * Mathf.Clamp01(left / OpeningMusicFadeSeconds);
+            doorMusic.volume = openingMusicVolume * musicGain * x * Mathf.Clamp01(left / OpeningMusicFadeSeconds);
             if (musicSource)
                 musicSource.volume *= 1f - x;
         }

@@ -440,6 +440,7 @@ public class FirstPersonDetective : MonoBehaviour
 
     void OpenDeduction()
     {
+        if (_deduction != null && _deduction.IsReportOpen) return;
         if (IsDeductionOpen)
         {
             _deduction.ShowDeduction();
@@ -456,6 +457,8 @@ public class FirstPersonDetective : MonoBehaviour
     {
         if (!IsDeductionOpen) OpenDeduction();
         _deduction?.ShowReport();
+        if (_deduction != null && _deduction.IsReportOpen)
+            _deductionEntry?.SetVisible(false, false);
     }
 
     void OpenCaseBriefings() => OpeningSequence.LoadCaseBriefings();
@@ -463,8 +466,8 @@ public class FirstPersonDetective : MonoBehaviour
     void LateUpdate()
     {
         UpdateWalkingAudio(_walkingAudio, _walkingThisFrame, ref _walkingAudioStarted);
-        _deductionEntry?.SetVisible(true, MobileTouchControls.Active,
-            IsDeductionOpen);
+        _deductionEntry?.SetVisible(_deduction == null || !_deduction.IsReportOpen,
+            MobileTouchControls.Active, IsDeductionOpen);
     }
 
     void OnDisable()

@@ -33,6 +33,7 @@ public sealed class DeductionManager : MonoBehaviour
     bool originalVisibility;
 
     public bool IsOpen => open;
+    public bool IsReportOpen => open && ui.IsReportVisible;
     public bool IsDeductionPageOpen => open && ui.IsDeductionVisible;
 
     public void Open()

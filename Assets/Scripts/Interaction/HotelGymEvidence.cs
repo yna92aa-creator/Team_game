@@ -320,7 +320,11 @@ public sealed class HotelGymEvidence : MonoBehaviour
             TeamGameSoundSettings.IsOpen || TeamGameSoundSettings.Contains(screenPosition) ||
             caseMenu?.Contains(screenPosition) == true) return;
         Camera camera = Camera.main;
-        if (camera && PointsAtFloorClues(camera.ScreenPointToRay(screenPosition))) OpenFloorShot();
+        if (!camera) return;
+        Physics.SyncTransforms();
+        Ray ray = camera.ScreenPointToRay(screenPosition);
+        if (!(interactor.FindTarget(ray) is PortablePhone.PortablePhoneTarget) && PointsAtFloorClues(ray))
+            OpenFloorShot();
     }
 
 #if ENABLE_INPUT_SYSTEM
@@ -335,8 +339,17 @@ public sealed class HotelGymEvidence : MonoBehaviour
         Vector2 pointer = mouse.position.ReadValue();
         bool locked = Cursor.lockState == CursorLockMode.Locked;
         Ray ray = locked ? camera.ViewportPointToRay(new Vector3(.5f, .5f, 0f)) : camera.ScreenPointToRay(pointer);
-        showFloorPrompt = (locked || (!caseMenu.Contains(pointer) && !TeamGameSoundSettings.Contains(pointer))) &&
-            PointsAtFloorClues(ray);
+        if (!locked && (caseMenu.Contains(pointer) || TeamGameSoundSettings.Contains(pointer))) return;
+        if (PortablePhone.PhoneUI.JustClosed) return;
+
+        if (interactor.FindTarget(ray) is PortablePhone.PortablePhoneTarget phone)
+        {
+            // The walker dispatches the click while the cursor is locked.
+            if (!locked && mouse.leftButton.wasPressedThisFrame) phone.Inspect();
+            return;
+        }
+
+        showFloorPrompt = PointsAtFloorClues(ray);
         if (showFloorPrompt && mouse.leftButton.wasPressedThisFrame) OpenFloorShot();
     }
 
@@ -354,7 +367,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
             if (Keyboard.current?.f8Key.wasPressedThisFrame == true)
                 OpenDeduction();
             SetMenuPaused(deduction.IsOpen);
-            caseMenu.SetVisible(true, !FirstPersonWalker.UsesDesktopMouse,
+            caseMenu.SetVisible(!deduction.IsReportOpen, !FirstPersonWalker.UsesDesktopMouse,
                 deduction.IsOpen);
             UpdateFloorPrompt();
             return;
@@ -399,6 +412,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
 
     void OpenDeduction()
     {
+        if (deduction.IsReportOpen) return;
         deduction.Open();
         deduction.ShowDeduction();
         SetMenuPaused(true);
@@ -408,6 +422,7 @@ public sealed class HotelGymEvidence : MonoBehaviour
     {
         deduction.Open();
         deduction.ShowReport();
+        caseMenu.SetVisible(false, false);
         SetMenuPaused(true);
     }
 
