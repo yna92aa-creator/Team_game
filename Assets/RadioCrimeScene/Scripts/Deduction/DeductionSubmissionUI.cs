@@ -340,7 +340,78 @@ sealed partial class DeductionSubmissionUI : IDisposable
         else
             motive.interactable = evidence.interactable = timeline.interactable = !busy;
         foreach (var toggle in suspects.GetComponentsInChildren<Toggle>()) toggle.interactable = !busy;
-        SetStatus(busy ? (quizInputs != null ? "답안을 채점 중입니다. 서버가 시작되는 중이면 시간이 걸릴 수 있습니다." : "탐정이 답안을 읽고 있습니다…") : "");
+        SetStatus("");
+        if (busy)
+        {
+            if (gradingIndicator == null) BuildGradingIndicator();
+            gradingStartedAt = Time.unscaledTime;
+            gradingIndicator.gameObject.SetActive(true);
+            UpdateGradingIndicator();
+        }
+        else if (gradingIndicator != null)
+        {
+            gradingIndicator.gameObject.SetActive(false);
+        }
+    }
+
+    RectTransform gradingIndicator;
+    readonly RawImage[] gradingDots = new RawImage[6];
+    static readonly Color GradingCream = new Color32(246, 228, 197, 255);
+    static Texture2D gradingDotTexture;
+
+    static Texture2D CreateGradingDotTexture()
+    {
+        const int size = 32;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.name = "Grading dot";
+        texture.wrapMode = TextureWrapMode.Clamp;
+        var pixels = new Color32[size * size];
+        var center = Vector2.one * (size - 1) * .5f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float coverage = Mathf.Clamp01(15.25f - Vector2.Distance(new Vector2(x, y), center));
+            pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(coverage * 255));
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return texture;
+    }
+    float gradingStartedAt;
+
+    void BuildGradingIndicator()
+    {
+        gradingIndicator = Rect("Grading indicator", status.rectTransform, 0, 0, 1, 1);
+        var portraitArea = Rect("Detective area", gradingIndicator, .08f, .06f, .24f, .94f);
+        var portrait = Rect("Detective", portraitArea, 0, 0, 1, 1).gameObject.AddComponent<RawImage>();
+        portrait.texture = Resources.Load<Texture2D>("Deduction/GradingDetective");
+        portrait.color = GradingCream;
+        portrait.raycastTarget = false;
+        var fit = portrait.gameObject.AddComponent<AspectRatioFitter>();
+        fit.aspectRatio = 90f / 95f;
+        fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+
+        if (!gradingDotTexture) gradingDotTexture = CreateGradingDotTexture();
+        for (int i = 0; i < gradingDots.Length; i++)
+        {
+            float left = .29f + i * .10f;
+            var dotSlot = Rect("Dot slot", gradingIndicator, left, 0, left + .07f, 1);
+            var dotRect = Rect("Dot", dotSlot, .5f, .5f, .5f, .5f);
+            dotRect.sizeDelta = new Vector2(6f, 6f);
+            var dot = dotRect.gameObject.AddComponent<RawImage>();
+            dot.texture = gradingDotTexture;
+            dot.color = GradingCream;
+            dot.raycastTarget = false;
+            gradingDots[i] = dot;
+        }
+    }
+
+    public void UpdateGradingIndicator()
+    {
+        float elapsed = Time.unscaledTime - gradingStartedAt;
+        int visibleCount = Mathf.Min(gradingDots.Length, 1 + Mathf.FloorToInt(elapsed % 1.8f / .22f));
+        for (int i = 0; i < gradingDots.Length; i++)
+            gradingDots[i].enabled = i < visibleCount;
     }
 
     public IEnumerator ShowResult(DeductionResult score, string feedback)
@@ -361,7 +432,7 @@ sealed partial class DeductionSubmissionUI : IDisposable
         var view = Rect("Text Area", field, .016f, .10f, .984f, .90f);
         view.gameObject.AddComponent<RectMask2D>();
         var text = Label(view, "", 0, 0, 1, 1, 20, TextAlignmentOptions.TopLeft);
-        var input = field.gameObject.AddComponent<TMP_InputField>();
+        var input = field.gameObject.AddComponent<SafeInputField>();
         input.textViewport = view;
         input.textComponent = text;
         input.targetGraphic = field.GetComponent<Image>();

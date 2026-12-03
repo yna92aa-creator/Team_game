@@ -83,6 +83,14 @@ public sealed class HotelGymEvidence : MonoBehaviour
             // Ground_Out is scenery outside the player's walkable surface.
             if (!filter.sharedMesh || filter.name == "Ground_Out") continue;
 
+            // 테이블 위 장식용 약 3개(약병, 유리 약병, 약 상자)는 숨긴다. 단서용 DrugCase_1/2 는 그대로.
+            if (filter.name is "Jam_Clue.005" or "Jam_Clue.006" or "drug" or "DrugCase_1.001" or "DrugCase_1.002"
+                or "DrugCase_2.001" or "DrugCase_2.002")
+            {
+                filter.gameObject.SetActive(false);
+                continue;
+            }
+
             var collider = filter.GetComponent<MeshCollider>();
             if (!collider) collider = filter.gameObject.AddComponent<MeshCollider>();
             collider.sharedMesh = filter.sharedMesh;

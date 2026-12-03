@@ -15,7 +15,13 @@ sealed partial class DeductionSubmissionUI
     TMP_Text[] quizMarks;
     RectTransform quizFeedbackBox;
     ScrollRect quizScroll;
-    Button quizRetry, quizOtherCase, quizHintButton;
+    Button quizRetry, quizOtherCase, quizHintButton, quizReport;
+    TMP_Text quizReportLabel;
+    string reportAnswers, reportResult;
+
+    // 채점 오류 신고: 플레이어가 버튼을 누를 때만 구글 폼으로 답변과 채점 결과를 보낸다 (개인정보 없음)
+    const string ReportFormUrl = "https://docs.google.com/forms/d/e/1FAIpQLSc71jRkfDeQfvuq4ys2pEDqwzj_9hcyUlt0OevEeJ_b418DKA/formResponse";
+    const string ReportCaseField = "entry.260971511", ReportAnswerField = "entry.1004804959", ReportResultField = "entry.49458481";
     RectTransform hintChat, hintChatReturnPage;
 
     const string RadioPartialCreditHint = "최대한 추론과정을 자세히 쓴다면 부분 점수가 있을 것이다.";
@@ -159,10 +165,11 @@ sealed partial class DeductionSubmissionUI
         }
         quizFeedbackBox = FramedBox("Detective feedback", page, .04f, .2f, .7f, .3f, new Color32(43, 45, 43, 255), Rim);
         quizFeedback = Label(quizFeedbackBox, "", .03f, .1f, .97f, .9f, 18);
-        MakeButton(page, "조사로 돌아가기", .04f, .05f, .265f, .15f, onClose);
-        MakeButton(page, "힌트", .285f, .05f, .415f, .15f, () => OpenHintChat(page));
-        quizRetry = MakeButton(page, "다시 추리하기", .73f, .05f, .96f, .15f, ShowQuizForm);
-        quizOtherCase = MakeButton(page, "다른 사건 조사하기", .735f, .05f, .96f, .15f, () =>
+        MakeButton(page, "조사로 돌아가기", .04f, .05f, .33f, .15f, onClose);
+        MakeButton(page, "힌트", .355f, .05f, .645f, .15f, () => OpenHintChat(page));
+        quizReport = ReportIcon(page);
+        quizRetry = MakeButton(page, "다시 추리하기", .67f, .05f, .96f, .15f, ShowQuizForm);
+        quizOtherCase = MakeButton(page, "다른 사건 조사하기", .67f, .05f, .96f, .15f, () =>
         {
             onClose();
             OpeningSequence.LoadCaseBriefings();
@@ -275,6 +282,18 @@ sealed partial class DeductionSubmissionUI
             quizMarks[i].text = ok ? "정답" : partial ? "보완 필요" : "오답";
             quizMarks[i].color = ok ? (Color)new Color32(180, 198, 166, 255) : partial ? Muted : Accent;
         }
+        // 신고용 기록 (버튼을 누를 때만 전송)
+        var answerLines = new List<string> { $"[{quiz.SuspectTitle}] {draft.SuspectId}" };
+        for (int i = 0; i < quizInputs.Length; i++)
+            answerLines.Add($"[{quiz.Questions[i].Text}] {quizInputs[i].text}");
+        reportAnswers = string.Join("\n\n", answerLines);
+        var resultLines = new List<string> { $"{quizVerdict.text} · {quizSummary.text}" };
+        for (int i = 0; i < quizMarks.Length; i++) resultLines.Add($"{i + 1}번: {quizMarks[i].text}");
+        reportResult = string.Join("\n", resultLines);
+        quizReport.interactable = true;
+        quizReportLabel.text = "채점이 잘못됐어요!";
+        reportBubble.SetActive(false);
+
         quizFeedback.text = passed ? "훌륭하군. 사건의 진상을 밝혀냈네."
             : quiz.IsCafeCase ? "결론과 그 결론을 뒷받침하는 근거를 한 번 더 확인해 보게."
             : quiz.UsesRadioGrading ? RadioPartialCreditHint
@@ -282,6 +301,101 @@ sealed partial class DeductionSubmissionUI
         form.gameObject.SetActive(false);
         resultPage.gameObject.SetActive(true);
         yield break;
+    }
+
+    GameObject reportBubble;
+    static Sprite circleSprite;
+
+    static Sprite Circle()
+    {
+        if (circleSprite) return circleSprite;
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Color32[size * size];
+        float radius = size / 2f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = Mathf.Sqrt((x + .5f - radius) * (x + .5f - radius) + (y + .5f - radius) * (y + .5f - radius));
+            pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(radius - d) * 255));
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        return circleSprite = Sprite.Create(texture, new UnityEngine.Rect(0, 0, size, size), new Vector2(.5f, .5f), 100);
+    }
+
+    // 결과 화면 오른쪽 위 동그란 신고 아이콘. 마우스를 올리면 말풍선이 뜬다.
+    Button ReportIcon(RectTransform page)
+    {
+        var rim = Rect("Report icon", page, 1, 1, 1, 1);
+        rim.pivot = new Vector2(1, 1);
+        rim.sizeDelta = new Vector2(46, 46);
+        rim.anchoredPosition = new Vector2(-20, -20);
+        var rimImage = rim.gameObject.AddComponent<Image>();
+        rimImage.sprite = Circle();
+        rimImage.color = Rim;
+        var fill = Rect("Fill", rim, 0, 0, 1, 1);
+        fill.offsetMin = new Vector2(2, 2);
+        fill.offsetMax = new Vector2(-2, -2);
+        var fillImage = fill.gameObject.AddComponent<Image>();
+        fillImage.sprite = Circle();
+        fillImage.color = Control;
+        var mark = Label(fill, "!", 0, 0, 1, 1, 26, TextAlignmentOptions.Center);
+        mark.fontStyle = FontStyles.Bold;
+        var button = rim.gameObject.AddComponent<Button>();
+        StyleControl(button, fillImage);
+        button.onClick.AddListener(SendGradingReport);
+
+        var bubble = Rect("Report bubble", rim, 0, .5f, 0, .5f);
+        bubble.pivot = new Vector2(1, .5f);
+        bubble.sizeDelta = new Vector2(230, 42);
+        bubble.anchoredPosition = new Vector2(-10, 0);
+        var bubbleImage = bubble.gameObject.AddComponent<Image>();
+        bubbleImage.color = Rim;
+        bubbleImage.raycastTarget = false;
+        var bubbleFill = Box("Fill", bubble, 0, 0, 1, 1, new Color32(43, 45, 43, 255));
+        bubbleFill.offsetMin = new Vector2(1, 1);
+        bubbleFill.offsetMax = new Vector2(-1, -1);
+        bubbleFill.GetComponent<Image>().raycastTarget = false;
+        quizReportLabel = Label(bubbleFill, "채점이 잘못됐어요!", .04f, 0, .96f, 1, 18, TextAlignmentOptions.Center);
+        reportBubble = bubble.gameObject;
+        reportBubble.SetActive(false);
+
+        var trigger = rim.gameObject.AddComponent<EventTrigger>();
+        var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        enter.callback.AddListener(_ => reportBubble.SetActive(true));
+        var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+        exit.callback.AddListener(_ => { if (quizReport.interactable) reportBubble.SetActive(false); });
+        trigger.triggers.Add(enter);
+        trigger.triggers.Add(exit);
+        return button;
+    }
+
+    void SendGradingReport()
+    {
+        if (!quizReport.interactable) return;
+        quizReport.interactable = false;
+        quizReportLabel.text = "보내는 중…";
+        reportBubble.SetActive(true);
+        string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
+        string caseName = scene == OpeningSequence.HotelGymScenePath ? "01 카페 살인사건"
+            : scene == OpeningSequence.TeamGameScenePath ? "03 교수 살인사건"
+            : quiz.UsesRadioGrading ? "02 비 오는 밤의 라디오" : scene;
+        var form = new WWWForm();
+        form.AddField(ReportCaseField, caseName);
+        form.AddField(ReportAnswerField, reportAnswers ?? "");
+        form.AddField(ReportResultField, reportResult ?? "");
+        var request = UnityEngine.Networking.UnityWebRequest.Post(ReportFormUrl, form);
+        request.timeout = 20;
+        request.SendWebRequest().completed += _ =>
+        {
+            bool ok = request.result == UnityEngine.Networking.UnityWebRequest.Result.Success;
+            request.Dispose();
+            if (quizReportLabel == null) return;
+            quizReportLabel.text = ok ? "신고 완료. 고마워요!" : "전송 실패 (다시 누르기)";
+            reportBubble.SetActive(true);
+            if (!ok) quizReport.interactable = true;
+        };
     }
 
     static string ProfessorHint(bool culpritCorrect, bool[] answersCorrect)
@@ -321,7 +435,7 @@ sealed partial class DeductionSubmissionUI
         var text = Label(view, "", 0, 0, 1, 1, 20, TextAlignmentOptions.TopLeft);
         var placeholder = Label(view, "답을 입력하세요", 0, 0, 1, 1, 18, TextAlignmentOptions.TopLeft);
         placeholder.color = new Color32(110, 116, 110, 255);
-        var input = field.gameObject.AddComponent<TMP_InputField>();
+        var input = field.gameObject.AddComponent<SafeInputField>();
         input.textViewport = view;
         input.textComponent = text;
         input.placeholder = placeholder;

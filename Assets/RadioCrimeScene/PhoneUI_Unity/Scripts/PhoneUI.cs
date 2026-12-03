@@ -47,6 +47,7 @@ public class PhoneUI : MonoBehaviour
     const float FixedMagnify = 2.2f;              // 확대 배율 (화면 너비를 넘으면 너비에 맞춰 줄인다)
     const float MagnifyBarSpace = 130f;           // 화면 아래 안내 막대가 차지하는 높이 (내용이 그 뒤로 숨지 않게)
     const float MagnifyWheelStep = 90f;           // 휠 한 칸에 움직이는 거리 (휴대폰 좌표)
+    const float MagnifyBottomGap = 8f;
     // 휴대폰 옆에 떠 있는 돋보기 버튼 위치 (화면 가운데가 0, 오른쪽/위가 +, 1920x1080 기준)
     const float FloatBtnX = 330f, FloatBtnY = 300f, FloatBtnSize = 96f;
 
@@ -80,7 +81,7 @@ public class PhoneUI : MonoBehaviour
     Image messageBackground;
     readonly List<Image> statusIcons = new List<Image>();
     Text statusLeft, batteryText, lockTime, lockDate, myNumberText, threadTitle, toastText;
-    ScrollRect threadScroll;
+    ScrollRect threadScroll, listScroll;
     Font font;
     Sprite rounded, circle, ring;
 
@@ -146,10 +147,12 @@ public class PhoneUI : MonoBehaviour
         closing = false;
         statusLeft.text = c.carrier;
         batteryText.text = c.battery;
-        bool showConnections = c.myNumber != SoheuiNumber;
+        bool lowBattery = int.TryParse(c.battery.Replace("%", "").Trim(), out int batteryLevel) && batteryLevel <= 20;
+        bool showConnections = c.myNumber != SoheuiNumber && !lowBattery;
         foreach (var icon in statusIcons)
             if (icon.name == "icon_alarm" || icon.name == "icon_wifi")
                 icon.gameObject.SetActive(showConnections);
+        LayoutStatusBar(lowBattery);
         lockTime.text = c.clock;
         lockDate.text = c.date;
         myNumberText.text = c.myNumber == TestPhoneNumber ? "" : "내 번호  " + c.myNumber;
@@ -256,6 +259,32 @@ public class PhoneUI : MonoBehaviour
         floatBtnGroup.blocksRaycasts = k > 0.99f;
     }
 
+    // 상태 표시줄: 배터리 아이콘 바로 옆에 % 글자, 그 왼쪽으로 아이콘들을 붙여 놓는다.
+    // 배터리가 적으면(20% 이하) 거의 빈 배터리 그림을 쓴다.
+    Sprite fullBattery, lowBatterySprite;
+
+    void LayoutStatusBar(bool lowBattery)
+    {
+        var battery = statusIcons.Find(i => i.name == "icon_battery");
+        if (fullBattery == null) fullBattery = battery.sprite;
+        if (lowBatterySprite == null) lowBatterySprite = Load("icon_battery_low");
+        battery.sprite = lowBattery && lowBatterySprite != null ? lowBatterySprite : fullBattery;
+
+        float right = battery.rectTransform.anchoredPosition.x - 6f;   // 배터리 아이콘 왼쪽 끝 바로 앞
+        var textRt = batteryText.rectTransform;
+        batteryText.alignment = TextAnchor.MiddleRight;
+        textRt.anchoredPosition = new Vector2(right - textRt.sizeDelta.x, textRt.anchoredPosition.y);
+        float x = right - Mathf.Min(textRt.sizeDelta.x, batteryText.preferredWidth) - 12f;
+        foreach (var name in new[] { "icon_signal", "icon_wifi", "icon_alarm" })
+        {
+            var icon = statusIcons.Find(i => i.name == name);
+            if (icon == null || !icon.gameObject.activeSelf) continue;
+            var rt = icon.rectTransform;
+            rt.anchoredPosition = new Vector2(x - rt.sizeDelta.x, rt.anchoredPosition.y);
+            x -= rt.sizeDelta.x + 10f;
+        }
+    }
+
     // ------------------------------------------------------------ 확대 모드 (돋보기)
 
     void ToggleMagnify()
@@ -276,7 +305,6 @@ public class PhoneUI : MonoBehaviour
         float fitWidth = canvasSize.x * 0.92f / (PW * BaseScale);
         magnify = Mathf.Max(1f, Mathf.Min(FixedMagnify, fitWidth));
         phoneRoot.localScale = Vector3.one * BaseScale * magnify;
-        phoneRoot.anchoredPosition = Vector2.zero;   // 휴대폰 가운데가 화면 가운데
         SetScreenOffset(0f);
 
         // 돋보기 버튼이 커진 휴대폰을 가리지 않게 휴대폰 오른쪽 바깥으로 옮긴다
@@ -290,7 +318,6 @@ public class PhoneUI : MonoBehaviour
         magnifying = false;
         magnify = 1f;
         phoneRoot.localScale = Vector3.one * BaseScale;
-        phoneRoot.anchoredPosition = Vector2.zero;
         SetScreenOffset(0f);
         SetMagnifyUI(false);
     }
@@ -308,16 +335,20 @@ public class PhoneUI : MonoBehaviour
         if (!magnifying) offset = 0f;
         else
         {
-            // 화면(게임 화면)에 보이는 세로 범위를 휴대폰 좌표(위가 0, 아래로 +)로 바꾼다
-            float s = BaseScale * magnify, half = canvasRect.rect.height * 0.5f;
-            float visTop = PH * 0.5f - half / s;
-            float visBottom = PH * 0.5f + (half - MagnifyBarSpace) / s;
-            float showTop = visTop - SX;                  // 내용 맨 위가 보이는 위치
-            float showBottom = visBottom - (SX + SH);     // 내용 맨 아래가 보이는 위치
-            offset = showBottom > showTop ? 0f : Mathf.Clamp(offset, showBottom, showTop);
+            // 03처럼 휴대폰 전체(틀 포함)를 위아래로 움직인다: 위쪽 끝 ~ 아래 버튼이 안내 막대 위에 보일 때까지
+            float scale = BaseScale * magnify;
+            float halfCanvas = canvasRect.rect.height * .5f;
+            float halfPhone = PH * .5f;
+            float showTop = halfPhone - halfCanvas / scale;
+            float navBottom = SX + NavY + NavButtonSize;
+            float showBottom = halfPhone - navBottom
+                + (halfCanvas - MagnifyBarSpace - MagnifyBottomGap) / scale;
+            offset = showBottom > showTop
+                ? (showBottom + showTop) * .5f
+                : Mathf.Clamp(offset, showBottom, showTop);
         }
         screenOffset = offset;
-        screenContent.anchoredPosition = new Vector2(0f, -offset);
+        phoneRoot.anchoredPosition = Vector2.down * (offset * BaseScale * magnify);
     }
 
     // 끌기: 손가락(마우스)을 따라 위아래로만
@@ -394,7 +425,7 @@ public class PhoneUI : MonoBehaviour
         navBar.gameObject.SetActive(page != lockPage);
         bool showingMessages = page == listPage || page == threadPage || page == browserPage || page == callPage;
         messageBackground.gameObject.SetActive(showingMessages);
-        Color statusColor = showingMessages ? Dark : Color.white;
+        Color statusColor = showingMessages ? (Color)new Color32(23, 24, 33, 255) : Color.white;
         statusLeft.color = batteryText.color = statusColor;
         foreach (var icon in statusIcons) icon.color = statusColor;
         statusLeft.text = page == lockPage ? content.carrier : content.clock;
@@ -492,6 +523,8 @@ public class PhoneUI : MonoBehaviour
 
     void ShowList()
     {
+        bool returning = threadPage.activeSelf;
+        float scroll = returning ? listScroll.verticalNormalizedPosition : 1f;
         Clear(listContent);
         for (int i = 0; i < content.conversations.Count; i++)
         {
@@ -508,16 +541,21 @@ public class PhoneUI : MonoBehaviour
             var last = conv.messages.Count > 0 ? conv.messages[conv.messages.Count - 1] : null;
             if (last != null)
             {
-                string body = last.text.Replace('\n', ' ');
+                string body = (last.text ?? "").Replace('\n', ' ');
                 if (conv.group && !last.sent && !string.IsNullOrEmpty(last.sender)) body = last.sender + ": " + body;
-                string preview = body.Length > 24 ? body.Substring(0, 24) + "…" : body;
-                Txt(row.transform, preview, 140, 80, 602, 50, 34, Dark, TextAnchor.MiddleLeft, false);
+                string preview = body.Length > 21 ? body.Substring(0, 21) + "…" : body;
+                var secondary = new Color32(40, 38, 50, 255);
+                Txt(row.transform, preview, 140, 80, 602, 50, 34, secondary, TextAnchor.MiddleLeft, false);
                 // 날짜가 따로 있으면 목록에는 날짜를 보여 준다 (지난 대화는 휴대폰도 날짜로 표시)
                 string when = string.IsNullOrEmpty(last.date) ? last.time : ShortDate(last.date);
-                Txt(row.transform, when, 546, 24, 198, 49, 33, Dark, TextAnchor.MiddleRight, false);
+                Txt(row.transform, when, 546, 24, 198, 49, 33, secondary, TextAnchor.MiddleRight, false);
             }
         }
+        listContent.sizeDelta = new Vector2(0, Mathf.Max(150, content.conversations.Count * 174));
         SetPage(listPage);
+        Canvas.ForceUpdateCanvases();
+        listScroll.StopMovement();
+        listScroll.verticalNormalizedPosition = scroll;
     }
 
     void ShowThread(int index)
@@ -551,7 +589,7 @@ public class PhoneUI : MonoBehaviour
                 Img(parent, "DateLine", side, y + 22f * k, width - side * 2, 2, null, Line);
                 string label = LongDate(m.date);
                 float lw = label.Length * timeSize * 1.05f + 48f * k;
-                var pill = Img(parent, "DatePill", (width - lw) / 2, y, lw, 46f * k, rounded, new Color32(236, 234, 242, 255));
+                var pill = Img(parent, "DatePill", (width - lw) / 2, y, lw, 46f * k, rounded, new Color32(218, 230, 238, 255));
                 Txt(pill.transform, label, 0, 0, lw, 46f * k, timeSize, new Color32(100, 97, 112, 255), TextAnchor.MiddleCenter, false);
                 y += 46f * k + 24f * k;
             }
@@ -587,7 +625,7 @@ public class PhoneUI : MonoBehaviour
                 y += bh + 10f * k;
                 continue;
             }
-            Txt(parent, m.time, m.sent ? width - side - 300 : side, y + bh + 4, 300, timeSize * 1.5f, timeSize, Gray,
+            Txt(parent, m.time, m.sent ? width - side - 300 : side, y + bh + 4, 300, timeSize * 1.5f, timeSize, new Color32(100, 97, 112, 255),
                 m.sent ? TextAnchor.UpperRight : TextAnchor.UpperLeft, false);
             y += bh + timeSize * 2.4f;
         }
@@ -641,6 +679,7 @@ public class PhoneUI : MonoBehaviour
         canvasRect = (RectTransform)cgo.transform;
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 500;
+        canvas.pixelPerfect = true;
         var scaler = cgo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
@@ -667,7 +706,20 @@ public class PhoneUI : MonoBehaviour
         scroller.onScroll = OnScreenWheel;
 
         var wall = Img(phoneRoot, "Screen", SX, SX, SW, SH, Load("wallpaper"), Color.white, false);
-        wall.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+        wall.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+        // 배경화면: 03처럼 비율을 지키고 가운데를 잘라서 채운다 (늘어나지 않게)
+        var wallpaperRect = NewRect("Wallpaper", wall.rectTransform);
+        Place(wallpaperRect, 0, 0, SW, SH);
+        var wallpaper = wallpaperRect.gameObject.AddComponent<RawImage>();
+        wallpaper.raycastTarget = false;
+        var wallpaperSprite = Load("wallpaper");
+        if (wallpaperSprite != null)
+        {
+            wallpaper.texture = wallpaperSprite.texture;
+            float aspect = wallpaper.texture.width / (float)wallpaper.texture.height, screenAspect = SW / SH;
+            float cropW = Mathf.Min(1f, screenAspect / aspect), cropH = Mathf.Min(1f, aspect / screenAspect);
+            wallpaper.uvRect = new Rect((1f - cropW) * .5f, (1f - cropH) * .5f, cropW, cropH);
+        }
         messageBackground =Img(wall.rectTransform, "MessageBackground", 0, 0, SW, SH, null, new Color32(248, 247, 251, 255), false);
         messageBackground.gameObject.SetActive(false);
         // 화면에 보이는 모든 것(상태 표시줄·각 화면·아래 버튼)은 이 판 위에 올린다. 확대 모드에서는 이 판만 위아래로 움직인다
@@ -689,11 +741,11 @@ public class PhoneUI : MonoBehaviour
         // 잠금 화면: 아무 데나 누르면 홈으로
         lockPage = Page("LockPage");
         Btn(Img(lockPage.transform, "TapArea", 0, 100, SW, SH - 100, null, new Color(0, 0, 0, 0), false), ShowHome);
-        Img(lockPage.transform, "Lock", 378, 188, 36, 36, Load("icon_lock"), Color.white);
+        statusIcons.Add(Img(lockPage.transform, "Lock", 378, 188, 36, 36, Load("icon_lock"), Color.white));
         lockTime = Txt(lockPage.transform, "", 0, 268, SW, 240, 190, Color.white, TextAnchor.MiddleCenter, false);
         lockDate = Txt(lockPage.transform, "", 0, DateY, SW, 70, 40, Color.white, TextAnchor.MiddleCenter, true);
         missedCallNotice = Txt(lockPage.transform, "", 56, 675, SW - 112, 160, 42, Color.white, TextAnchor.MiddleCenter, true);
-        Img(lockPage.transform, "SwipeUp", 364, 1318, 64, 64, Load("icon_swipe_up"), Color.white);
+        statusIcons.Add(Img(lockPage.transform, "SwipeUp", 364, 1318, 64, 64, Load("icon_swipe_up"), Color.white));
 
         // 홈 화면: 앱 네 개
         homePage = Page("HomePage");
@@ -709,8 +761,16 @@ public class PhoneUI : MonoBehaviour
         Place(listPanel, 0, 92, SW, SH - 92 - 200);
         Txt(listPanel.transform, "메시지", 42, 14, 400, 78, 51, Dark, TextAnchor.MiddleLeft, true);
         myNumberText = Txt(listPanel.transform, "", 38, 84, 600, 36, 24, Gray, TextAnchor.MiddleLeft, false);
-        listContent = NewRect("List", listPanel.transform);
-        Place(listContent, 0, 140, SW, SH - 92 - 200 - 140);
+        var listViewport = NewRect("Viewport", listPanel.transform);
+        Place(listViewport, 0, 140, SW, SH - 92 - 200 - 140 - 12);
+        listViewport.gameObject.AddComponent<RectMask2D>();
+        listViewport.gameObject.AddComponent<Image>().color = Color.clear;
+        listContent = NewRect("List", listViewport);
+        listContent.anchorMin = new Vector2(0, 1); listContent.anchorMax = new Vector2(1, 1);
+        listContent.pivot = new Vector2(.5f, 1); listContent.anchoredPosition = Vector2.zero;
+        listScroll = listViewport.gameObject.AddComponent<NestedScrollRect>();
+        listScroll.viewport = listViewport; listScroll.content = listContent;
+        listScroll.horizontal = false; listScroll.scrollSensitivity = 30f;
 
         // 대화 화면
         threadPage = Page("MessageThread");
@@ -743,8 +803,10 @@ public class PhoneUI : MonoBehaviour
         AddNavButton("nav_back", 560, Back, playTap: false);
 
         // 토스트 (잠깐 뜨는 안내 문구)
-        var tb = Img(screen, "Toast", (SW - 568f) * .5f, 1228, 568, 84, rounded, new Color(0.15f, 0.14f, 0.2f, 0.85f));
-        toastText = Txt(tb.transform, "", 18, 0, 532, 84, 37, Color.white, TextAnchor.MiddleCenter, false);
+        const float toastWidth = 568f, toastHeight = 84f;
+        var tb = Img(screen, "Toast", (SW - toastWidth) * 0.5f, AppY - toastHeight - 14f, toastWidth, toastHeight, rounded,
+                     new Color32(42, 39, 49, 248));
+        toastText = Txt(tb.transform, "", 18, 0, toastWidth - 36f, toastHeight, 37, Color.white, TextAnchor.MiddleCenter, false);
         toastBox = tb.gameObject;
         toastBox.SetActive(false);
 
@@ -767,17 +829,16 @@ public class PhoneUI : MonoBehaviour
         builtAppsKey = key;
         Clear(homeApps);
 
-        const float size = 128f, x0 = 56f, step = 184f;
-        int gallerySlot = list.IndexOf("gallery");
-        int settingsSlot = list.IndexOf("settings");
-        if (gallerySlot < 0) gallerySlot = 3;
-        else if (settingsSlot >= 0 && settingsSlot < gallerySlot) gallerySlot--;
-        int dockSlot = 0;
-        foreach (string id in list)
+        // 03처럼 가운데 정렬 (네 개 이하면 크게, 다섯 개면 조금 작게)
+        int n = list.Count;
+        float size = n <= 4 ? 145f : 112f;
+        float spacing = n <= 4 ? 32f : 24f;
+        float step = size + spacing;
+        float x0 = (SW - n * size - (n - 1) * spacing) * 0.5f;
+        for (int k = 0; k < n; k++)
         {
-            bool settings = id == "settings";
-            float x = x0 + (settings ? gallerySlot : dockSlot++) * step;
-            float y = settings ? AppY - 166f : AppY;
+            string id = list[k];
+            float x = x0 + k * step, y = AppY + (145f - size) / 2f;
             Image icon;
             UnityAction action;
             switch (id)
@@ -1204,7 +1265,8 @@ public class PhoneUI : MonoBehaviour
         btnRt.sizeDelta = new Vector2(FloatBtnSize, FloatBtnSize + 40);
         floatBtnGroup = btnRt.gameObject.AddComponent<CanvasGroup>();
         Btn(Magnifier(btnRt, 0, 0, FloatBtnSize, Accent), ToggleMagnify);
-        floatBtnLabel = Txt(btnRt, "확대하기", -20, FloatBtnSize + 6, FloatBtnSize + 40, 34, 24, Color.white, TextAnchor.MiddleCenter, true);
+        floatBtnLabel = Txt(btnRt, "확대하기", -20, FloatBtnSize + 6, FloatBtnSize + 40, 34, 26, Color.white, TextAnchor.MiddleCenter, false);
+        floatBtnLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         var barRt = NewRect("MagnifyBar", canvasRoot);
         barRt.anchorMin = barRt.anchorMax = new Vector2(0.5f, 0f);

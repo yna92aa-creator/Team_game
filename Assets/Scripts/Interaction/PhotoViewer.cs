@@ -461,8 +461,7 @@ public partial class PhotoViewer : MonoBehaviour, IInteractable
                 inspectionMaterial != null ? "가방" :
                 allowDistantTap ? "벽 안내문" : "현장 사진";
             DetectiveNotebook.Record("photo:" + name, title, images: new Texture[] { photo, secondPhoto },
-                reopen: overlapPhotos && secondPhoto && gameObject.scene.path == OpeningSequence.TeamGameScenePath
-                    ? ReopenNotebookPhoto(name) : null);
+                reopen: null);   // 노트 안에서 두 장을 나란히 보여 준다 (노트를 닫지 않음)
             LockPlayer(true);
             root.SetActive(true);
             folderTurn = 1f;   // show the folder already open, no cover or page-turn

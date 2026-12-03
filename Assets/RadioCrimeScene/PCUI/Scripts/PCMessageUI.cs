@@ -544,10 +544,15 @@ public partial class PCMessageUI : MonoBehaviour
         var apps = Stretch("DesktopApps", screen);
         desktopApps = apps.gameObject;
         Txt(apps, "공용 데스크탑", 64, 58, 800, 72, 42, Light, TextAnchor.MiddleLeft, true);
-        ClassicButton(apps, "문자 관리 시스템", 64, 174, 340, 108, () => ShowDesktopApp(messageWindow), 30, true);
+        ClassicButton(apps, "문자 관리 시스템", 64, 174, 340, 108, () =>
+        {
+            ShowDesktopApp(messageWindow);
+            DetectiveNotebook.RecordRadioNote("shared-messages");
+        }, 30, true);
         ClassicButton(apps, "방송 녹음 기록", 432, 174, 340, 108, () =>
         {
             ShowDesktopApp(broadcastWindow);
+            DetectiveNotebook.RecordRadioNote("shared-broadcast");
             if (broadcastSeconds != null)
             {
                 broadcastTimeline.SetValueWithoutNotify(broadcastTimeline.minValue);

@@ -129,6 +129,7 @@ public partial class DocumentViewer : MonoBehaviour
         Cursor.visible = true;
 
         IsOpen = true;
+        shownDocId = docId;
         DetectiveNotebook.Record("document:" + docId, docId switch
         {
             Receipt => "영수증",
@@ -191,6 +192,29 @@ public partial class DocumentViewer : MonoBehaviour
         }
         group.alpha = 1f;
         holder.localScale = Vector3.one * Fit();
+        if (IsOpen) StartCoroutine(CaptureNotebookCard(shownDocId));
+    }
+
+    string shownDocId;
+
+    // 탐정노트 카드용: 처음 열었을 때 보이는 종이 화면을 그대로 찍어 둔다 (긴 서류는 윗부분만)
+    IEnumerator CaptureNotebookCard(string docId)
+    {
+        string id = "document:" + docId;
+        if (!DetectiveNotebook.NeedsCardImage(id)) yield break;
+        yield return new WaitForEndOfFrame();
+        if (!IsOpen || shownDocId != docId) yield break;
+        var corners = new Vector3[4];
+        paperRt.GetWorldCorners(corners);
+        float x0 = Mathf.Clamp(corners[0].x, 0, Screen.width), x1 = Mathf.Clamp(corners[2].x, 0, Screen.width);
+        float y0 = Mathf.Clamp(corners[0].y, 0, Screen.height), y1 = Mathf.Clamp(corners[2].y, 0, Screen.height);
+        float w = x1 - x0, h = y1 - y0;
+        if (w < 8 || h < 8) yield break;
+        if (h > w * 1.3f) { y0 = y1 - w * 1.3f; h = w * 1.3f; }
+        var shot = new Texture2D(Mathf.FloorToInt(w), Mathf.FloorToInt(h), TextureFormat.RGB24, false);
+        shot.ReadPixels(new Rect(x0, y0, shot.width, shot.height), 0, 0);
+        shot.Apply(false, true);
+        DetectiveNotebook.SetCardImage(id, shot);
     }
 
     float Fit() => scrollable

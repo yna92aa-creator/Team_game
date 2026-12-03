@@ -112,6 +112,10 @@ public sealed class DeductionManager : MonoBehaviour
         Cursor.visible = originalVisibility;
     }
 
+    void Update()
+    {
+        if (busy) ui.UpdateGradingIndicator();
+    }
     void OnDisable() => Close();
     void OnDestroy()
     {
@@ -171,6 +175,23 @@ public sealed class DeductionManager : MonoBehaviour
 
     IEnumerator GradeQuiz(int suspect, string[] answers)
     {
+        if (string.IsNullOrEmpty(quizEndpoint))
+        {
+            // 채점 서버 연결을 끊어 둔 동안: 키워드로 채점 (탐정 채점 연출은 잠깐 보여 준다)
+            if (quiz.HasKeywords) yield return new WaitForSecondsRealtime(3.5f);
+            busy = false;
+            ui.SetBusy(false);
+            if (!quiz.HasKeywords)
+            {
+                ui.SetStatus("지금은 채점 서버가 꺼져 있어 채점할 수 없습니다.");
+                yield break;
+            }
+            bool culprit = suspect == quiz.CulpritIndex;
+            var ok = new bool[answers.Length];
+            for (int i = 0; i < ok.Length; i++) ok[i] = quiz.IsCorrect(i, answers[i]);
+            yield return ui.ShowQuizResult(culprit, ok, quiz.HasPassed(culprit, ok), new HashSet<int>());
+            yield break;
+        }
         var submitted = new Dictionary<int, string> { [1] = quiz.Suspects[suspect] };
         for (int i = 0; i < answers.Length; i++)
             submitted.Add(i + 2, answers[i]);
