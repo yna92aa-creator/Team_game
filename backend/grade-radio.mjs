@@ -72,9 +72,19 @@ async function requestGemini(prompt, input, responseSchema, { apiKey, model, fet
             }),
         });
     if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        const error = body?.error;
+        const upstreamCode = error?.status;
+        const upstreamReason = Array.isArray(error?.details)
+            ? error.details.find(detail => detail?.['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo')?.reason
+            : undefined;
         console.error(JSON.stringify({
             event: 'gemini_request_failed',
             upstreamStatus: response.status,
+            upstreamCode: typeof upstreamCode === 'string' && /^[A-Z_]{1,80}$/.test(upstreamCode)
+                ? upstreamCode : undefined,
+            upstreamReason: typeof upstreamReason === 'string' && /^[A-Z_][A-Z_0-9]{0,79}$/.test(upstreamReason)
+                ? upstreamReason : undefined,
         }));
         throw new GradingError(response.status === 429 ? 429 : response.status === 504 ? 504 : 503);
     }
