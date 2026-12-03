@@ -71,8 +71,13 @@ async function requestGemini(prompt, input, responseSchema, { apiKey, model, fet
                 generationConfig: { responseMimeType: 'application/json', responseSchema },
             }),
         });
-    if (!response.ok)
+    if (!response.ok) {
+        console.error(JSON.stringify({
+            event: 'gemini_request_failed',
+            upstreamStatus: response.status,
+        }));
         throw new GradingError(response.status === 429 ? 429 : response.status === 504 ? 504 : 503);
+    }
 
     const { candidates } = await response.json();
     if (!Array.isArray(candidates) || candidates.length !== 1 || candidates[0]?.finishReason !== 'STOP')
@@ -261,7 +266,13 @@ async function withGemini({
     timeoutMs = 30_000,
     logReasons = process.env.LOG_GRADING_REASONS === '1',
 } = {}, grade) {
-    if (!apiKey) throw new GradingError(503);
+    if (!apiKey) {
+        console.error(JSON.stringify({
+            event: 'gemini_request_failed',
+            reason: 'api_key_missing',
+        }));
+        throw new GradingError(503);
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
