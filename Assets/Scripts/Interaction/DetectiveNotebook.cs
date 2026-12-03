@@ -103,6 +103,16 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         cases.TryGetValue(SceneManager.GetActiveScene().path, out var entries) &&
         entries.TryGetValue(id, out var item) && !item.cardImage;
 
+    // 02 서류: 카드용 윗부분 사진과 책 안에서 보여 줄 전체 사진
+    internal static void SetDocumentImages(string id, Texture card, Texture page)
+    {
+        if (cases.TryGetValue(SceneManager.GetActiveScene().path, out var entries) && entries.TryGetValue(id, out var item))
+        {
+            item.cardImage = card;
+            item.images = new[] { page };
+        }
+    }
+
     internal static void SetCardImage(string id, Texture image)
     {
         if (cases.TryGetValue(SceneManager.GetActiveScene().path, out var entries) && entries.TryGetValue(id, out var item))
@@ -275,7 +285,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
 
         int first = radioPage * cardsPerSide;
         int end = first + cardsPerSide;
-        DrawCards(leftCards, studioCards, Mathf.Min(first, studioCards.Count), Mathf.Min(end, studioCards.Count), frameThumbnail: radioPage < totalPages - 1);
+        DrawCards(leftCards, studioCards, Mathf.Min(first, studioCards.Count), Mathf.Min(end, studioCards.Count), frameThumbnail: true);
         if (radioPage < documentPages)
             DrawCards(rightCards, writersCards, first, Mathf.Min(end, documents), frameThumbnail: true);
         else if (radioPage == documentPages)
@@ -822,9 +832,16 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         {
             // 휴대폰: 오른쪽 페이지에 안내 한 줄
             var line = AddLabel(DeductionSubmissionUI.Rect("Phone note", spreadRow, .55f, .3f, .95f, .7f),
-                "내용 확인은 사건 현장에서 직접 해야 할 것 같다.", 20);
+                evidence.title switch
+                {
+                    "서랍 속 휴대폰" => "왜 서랍 안에 넣어 두었을까.\n누가 쓰던 휴대폰인지 확인해 보자.",
+                    "테이블 위 휴대폰" => "누군가 급히 두고 간 걸까.\n최근 문자부터 살펴보자.",
+                    "바닥 위 휴대폰" => "바닥에 떨어져 있던 휴대폰이다.\n문자 기록을 확인해 보자.",
+                    _ => "내용 확인은 사건 현장에서 직접 해야 할 것 같다."
+                }, 20);
             line.font = font ? font : line.font;
             line.alignment = TextAnchor.MiddleCenter;
+            line.lineSpacing = 1.3f;
             return;
         }
         cases.TryGetValue(gameObject.scene.path, out var entries);
@@ -841,9 +858,48 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         }
     }
 
+    Image detailBackground;
+    static readonly Color DetailBackground = new Color(1f, 1f, 1f, .28f);
+
+    // 02 서류: 왼쪽 페이지에 서류 사진, 오른쪽 페이지에 메모와 '크게 보기' 버튼
+    void ShowDocumentSpread(Evidence evidence, Texture page)
+    {
+        var spreadRow = DeductionSubmissionUI.Rect("Document spread", rows, 0, 0, 1, 1);
+        spreadRow.gameObject.AddComponent<LayoutElement>().preferredHeight = scroll.viewport.rect.height - 28f;
+        PlacePhoto(spreadRow, page, .04f, .46f);
+        var font = Resources.Load<Font>("Fonts/April16Promise");
+        var memo = MemoBox(spreadRow, .58f, .48f, .92f, .74f);
+        var line = AddLabel(memo, "현장에서 확인한 서류다.\n자세한 내용은 크게 펼쳐 보자.", 19);
+        line.font = font ? font : line.font;
+        line.alignment = TextAnchor.MiddleCenter;
+        line.lineSpacing = 1.2f;
+        var open = DeductionSubmissionUI.FramedBox("Open document", spreadRow, .63f, .28f, .87f, .4f,
+            new Color32(221, 192, 153, 255), new Color32(174, 144, 104, 255));
+        var button = open.gameObject.AddComponent<Button>();
+        DeductionSubmissionUI.StyleControl(button, open.GetComponent<Image>());
+        AddLabel(open, "크게 보기", 19).alignment = TextAnchor.MiddleCenter;
+        var reopen = evidence.reopen;
+        button.onClick.AddListener(() => { Close(); reopen(); });
+    }
+
+    static RectTransform MemoBox(RectTransform parent, float x0, float y0, float x1, float y1)
+    {
+        var memo = DeductionSubmissionUI.FramedBox("Memo", parent, x0, y0, x1, y1,
+            new Color32(250, 240, 214, 255), new Color32(196, 168, 126, 255));
+        var inner = DeductionSubmissionUI.Rect("Memo text", memo, 0, 0, 1, 1);
+        inner.offsetMin = new Vector2(14, 10);
+        inner.offsetMax = new Vector2(-14, -10);
+        return inner;
+    }
+
     void ShowEvidence(Evidence evidence)
     {
-        if (evidence.reopen != null)
+        bool radio = gameObject.scene.path == FirstPersonDetective.RadioScenePath;
+        Texture documentPage = null;
+        if (radio && evidence.images != null)
+            foreach (var texture in evidence.images)
+                if (texture) { documentPage = texture; break; }
+        if (evidence.reopen != null && !documentPage)
         {
             Close();
             evidence.reopen();
@@ -854,7 +910,13 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         heading.gameObject.SetActive(true);
         heading.text = evidence.title;
         back.SetActive(true);
-        if (gameObject.scene.path == FirstPersonDetective.RadioScenePath &&
+        if (radio && evidence.reopen != null)
+        {
+            ShowDocumentSpread(evidence, documentPage);
+            ResetScroll();
+            return;
+        }
+        if (radio &&
             (RadioDesktopNotes.TryGetValue(evidence.title, out var desktopNotes) || evidence.title.EndsWith("휴대폰")))
         {
             ShowDesktopSpread(evidence, desktopNotes);
@@ -987,6 +1049,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         button.onClick.AddListener(Close);
 
         var viewport = DeductionSubmissionUI.Box("Evidence list", panel, .06f, .07f, .94f, .78f, new Color(1f, 1f, 1f, .28f));
+        detailBackground = viewport.GetComponent<Image>();
         viewport.gameObject.AddComponent<RectMask2D>();
         scroll = viewport.gameObject.AddComponent<ScrollRect>();
         scroll.viewport = viewport;

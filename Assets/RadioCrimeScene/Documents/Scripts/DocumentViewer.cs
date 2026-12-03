@@ -210,11 +210,19 @@ public partial class DocumentViewer : MonoBehaviour
         float y0 = Mathf.Clamp(corners[0].y, 0, Screen.height), y1 = Mathf.Clamp(corners[2].y, 0, Screen.height);
         float w = x1 - x0, h = y1 - y0;
         if (w < 8 || h < 8) yield break;
-        if (h > w * 1.3f) { y0 = y1 - w * 1.3f; h = w * 1.3f; }
-        var shot = new Texture2D(Mathf.FloorToInt(w), Mathf.FloorToInt(h), TextureFormat.RGB24, false);
-        shot.ReadPixels(new Rect(x0, y0, shot.width, shot.height), 0, 0);
-        shot.Apply(false, true);
-        DetectiveNotebook.SetCardImage(id, shot);
+        var page = new Texture2D(Mathf.FloorToInt(w), Mathf.FloorToInt(h), TextureFormat.RGB24, false);
+        page.ReadPixels(new Rect(x0, y0, page.width, page.height), 0, 0);
+        page.Apply(false);
+        Texture2D card = page;
+        if (page.height > page.width * 1.3f)
+        {
+            // 카드에는 윗부분만
+            int cropH = Mathf.FloorToInt(page.width * 1.3f);
+            card = new Texture2D(page.width, cropH, TextureFormat.RGB24, false);
+            card.SetPixels(page.GetPixels(0, page.height - cropH, page.width, cropH));
+            card.Apply(false, true);
+        }
+        DetectiveNotebook.SetDocumentImages(id, card, page);
     }
 
     float Fit() => scrollable
