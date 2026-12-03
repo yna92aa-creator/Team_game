@@ -159,6 +159,15 @@ public partial class PhoneUI : MonoBehaviour
         // Older copies of the scene identify the bench phone by its wallpaper.
         benchGallery = showBenchGallery || wallpaperSprite == "wallpaper_cat";
         SetWallpaper(wallpaperSprite);
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == global::OpeningSequence.HotelGymScenePath)
+        {
+            if (wallpaperSprite == "wallpaper_cafe")
+                global::DetectiveNotebook.Record("gym:phone:cafe", "핸드폰(1)",
+                    null, images: new Texture[] { wallpaper.texture });
+            else if (wallpaperSprite == "wallpaper_actor")
+                global::DetectiveNotebook.Record("gym:phone:actor", "핸드폰(2)",
+                    null, images: new Texture[] { wallpaper.texture });
+        }
         if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == global::OpeningSequence.TeamGameScenePath)
         {
             if (wallpaperSprite == "wallpaper_cat")

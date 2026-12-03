@@ -27,7 +27,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
     GameObject view;
     RectTransform rows;
     ScrollRect scroll;
-    Text heading;
+    Text heading, counter;
     GameObject back;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -160,6 +160,12 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         ("device:laptop", "노트북"), ("device:bench-phone", "한도현의 핸드폰"),
         ("device:sofa-phone", "윤서하의 핸드폰")
     };
+    static readonly (string Id, string Title)[] HotelSlots =
+    {
+        ("gym:lipstick", "소지품"), ("gym:Magazine_Interview", "테이블 위"),
+        ("gym:phone:cafe", "핸드폰(1)"), ("gym:phone:actor", "핸드폰(2)"),
+        ("gym:Jam", "밤잼"), ("gym:Menu_In", "메뉴판"), ("gym:Waste", "쓰레기")
+    };
     static readonly string[] RadioStudioSlots =
     {
         "zoom:Studio_OnAirSign", "zoom:Soheui_WetHandkerchief",
@@ -200,6 +206,8 @@ internal sealed class DetectiveNotebook : MonoBehaviour
 
     void ShowList()
     {
+        bool hotel = gameObject.scene.path == OpeningSequence.HotelGymScenePath;
+        if (hotel) testimonyPage = false;
         bool radio = gameObject.scene.path == FirstPersonDetective.RadioScenePath;
         heading.text = NotebookTitle;
         heading.gameObject.SetActive(radio || !testimonyPage);
@@ -210,13 +218,14 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         leftScroll.gameObject.SetActive(radio || !testimonyPage || gameObject.scene.path == OpeningSequence.TeamGameScenePath);
         rightScroll.gameObject.SetActive(radio || !testimonyPage);
         statementScroll.gameObject.SetActive(!radio && testimonyPage);
-        nextPage.SetActive(!testimonyPage);
+        nextPage.SetActive(!hotel && !testimonyPage);
         previousPage.SetActive(testimonyPage);
         ClearChildren(leftCards);
         ClearChildren(rightCards);
         ClearChildren(statements);
 
         cases.TryGetValue(gameObject.scene.path, out var entries);
+        counter.gameObject.SetActive(false);   // 수집 현황은 01·03 사건 페이지에서만 표시
         if (radio)
             DrawRadioPages(entries);
         else
@@ -269,9 +278,10 @@ internal sealed class DetectiveNotebook : MonoBehaviour
     {
         var records = new List<Evidence>();
         bool professor = gameObject.scene.path == OpeningSequence.TeamGameScenePath;
-        if (!testimonyPage && professor)
+        bool hotel = gameObject.scene.path == OpeningSequence.HotelGymScenePath;
+        if (!testimonyPage && (professor || hotel))
         {
-            foreach (var slot in ProfessorSlots)
+            foreach (var slot in hotel ? HotelSlots : ProfessorSlots)
             {
                 Evidence item = null;
                 if (entries != null && !entries.TryGetValue(slot.Id, out item) && slot.Title == "게시판")
@@ -280,7 +290,7 @@ internal sealed class DetectiveNotebook : MonoBehaviour
                     new Evidence { title = slot.Title, images = item.images, details = item.details, reopen = item.reopen });
             }
         }
-        if (entries != null)
+        if (!hotel && entries != null)
             foreach (var pair in entries)
             {
                 if (pair.Key.StartsWith("device-note:", StringComparison.Ordinal) ||
@@ -313,6 +323,14 @@ internal sealed class DetectiveNotebook : MonoBehaviour
             DrawCards(rightCards, records, split, records.Count);
         }
 
+        // 수집 현황: "수집한 증거 3 / 12"
+        counter.gameObject.SetActive(!testimonyPage);
+        if (!testimonyPage)
+        {
+            int found = records.FindAll(r => !r.placeholder).Count;
+            counter.text = professor || hotel ? $"수집한 증거  {found} / {records.Count}" : $"수집한 증거  {found}개";
+        }
+
         if (testimonyPage)
         {
             if (records.Count == 0)
@@ -335,9 +353,12 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         for (int i = start; i < end; i++)
         {
             int index = i - start;
-            AddCard(page, records[i], index % 3, 3, index / 3, 116);
+            if (NewCardStyle) AddCard(page, records[i], index % 3, 3, index / 3, 134, 108);
+            else AddCard(page, records[i], index % 3, 3, index / 3, 116);   // 02 라디오 사건은 원래 모양 그대로
         }
-        page.sizeDelta = new Vector2(0, Mathf.Max(30, ((end - start + 2) / 3) * 116));
+        page.sizeDelta = NewCardStyle
+            ? new Vector2(0, Mathf.Max(30, ((end - start + 2) / 3) * 134 + CardTopRoom))
+            : new Vector2(0, Mathf.Max(30, ((end - start + 2) / 3) * 116));
     }
 
     GameObject MakePageTurn(RectTransform parent, bool forward)
@@ -369,17 +390,57 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         }
     }
 
-    void AddCard(RectTransform page, Evidence evidence, int column, int columns, int row, float height)
+    const float CardTopRoom = 14f;
+    // 새 카드 모양(폴라로이드·점선 칸·넓은 줄 간격)은 01·03 사건에만. 02 라디오 사건은 원래 모양.
+    bool NewCardStyle => gameObject.scene.path != FirstPersonDetective.RadioScenePath;
+    static readonly Color32 PlaceholderInk = new Color32(170, 146, 112, 255);
+
+    void AddCard(RectTransform page, Evidence evidence, int column, int columns, int row, float height, float cardHeight = -1)
     {
-        var card = DeductionSubmissionUI.FramedBox("Evidence card", page, (column + .04f) / columns, 1,
-            (column + .96f) / columns, 1, new Color32(252, 240, 211, 255), new Color32(178, 150, 110, 255));
-        card.offsetMin = new Vector2(0, -(row + 1) * height + 8);
-        card.offsetMax = new Vector2(0, -row * height);
+        bool empty = evidence.placeholder && NewCardStyle;
+        bool polaroid = NewCardStyle && !evidence.placeholder && !evidence.testimony;
+        RectTransform card;
+        if (empty)
+        {
+            // 아직 못 찾은 칸: 옅은 종이색 + 점선 테두리
+            card = DeductionSubmissionUI.Box("Evidence slot", page, (column + .04f) / columns, 1,
+                (column + .96f) / columns, 1, new Color32(246, 233, 205, 110));
+        }
+        else if (polaroid)
+        {
+            // 찾은 증거: 폴라로이드 사진처럼 흰 테두리, 그림자, 살짝 기울임
+            card = DeductionSubmissionUI.Box("Evidence card", page, (column + .04f) / columns, 1,
+                (column + .96f) / columns, 1, new Color32(253, 251, 246, 255));
+            var shadow = card.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, .28f);
+            shadow.effectDistance = new Vector2(2.5f, -3.5f);
+            card.localRotation = Quaternion.Euler(0, 0, Tilt(evidence.title));
+        }
+        else
+            card = DeductionSubmissionUI.FramedBox("Evidence card", page, (column + .04f) / columns, 1,
+                (column + .96f) / columns, 1, new Color32(252, 240, 211, 255), new Color32(178, 150, 110, 255));
+        float top = cardHeight > 0 ? CardTopRoom : 0f;   // 첫 줄 테이프가 위에서 잘리지 않게
+        card.offsetMin = new Vector2(0, cardHeight > 0 ? -row * height - top - cardHeight : -(row + 1) * height + 8);
+        card.offsetMax = new Vector2(0, -row * height - top);
         var button = card.gameObject.AddComponent<Button>();
         DeductionSubmissionUI.StyleControl(button, card.GetComponent<Image>());
-        button.interactable = !evidence.placeholder;
+        button.interactable = !empty;
+        if (empty)
+        {
+            var colors = button.colors;
+            colors.disabledColor = Color.white;     // 회색으로 어둡게 칠하지 않는다
+            button.colors = colors;
+            AddDashedBorder(card, PlaceholderInk);
+        }
         button.onClick.AddListener(() => ShowEvidence(evidence));
-        var mat = DeductionSubmissionUI.Box("Photo mat", card, .06f, .30f, .94f, .94f, new Color32(224, 205, 171, 255));
+        if (polaroid)
+        {
+            var tape = DeductionSubmissionUI.Box("Masking tape", card, .33f, .94f, .67f, 1.07f, new Color32(214, 182, 112, 230));
+            tape.localRotation = Quaternion.Euler(0, 0, -Tilt(evidence.title + "tape") * 1.6f);
+            tape.GetComponent<Image>().raycastTarget = false;
+        }
+        var mat = DeductionSubmissionUI.Box("Photo mat", card, .06f, .30f, .94f, .94f,
+            empty ? new Color32(0, 0, 0, 0) : polaroid ? new Color32(236, 228, 214, 255) : new Color32(224, 205, 171, 255));
         mat.GetComponent<Image>().raycastTarget = false;
         Texture thumbnail = null;
         if (evidence.images != null)
@@ -396,17 +457,55 @@ internal sealed class DetectiveNotebook : MonoBehaviour
             fit.aspectRatio = (float)thumbnail.width / thumbnail.height;
         }
         else
-            AddLabel(mat, evidence.placeholder ? "?" : evidence.testimony ? "증언" : "기록", evidence.placeholder ? 32 : 16).alignment = TextAnchor.MiddleCenter;
+        {
+            var mark = AddLabel(mat, evidence.placeholder ? "?" : evidence.testimony ? "증언" : "기록", empty ? 30 : evidence.placeholder ? 32 : 16);
+            mark.alignment = TextAnchor.MiddleCenter;
+            if (empty) mark.color = PlaceholderInk;
+        }
         var caption = AddLabel(DeductionSubmissionUI.Rect("Caption", card, .04f, .01f, .96f, .29f),
-            evidence.title, 15);
+            empty ? "미발견" : evidence.title, 15);
         caption.alignment = TextAnchor.MiddleCenter;
+        if (empty) caption.color = PlaceholderInk;
         caption.resizeTextForBestFit = true;
         caption.resizeTextMinSize = 10;
         caption.resizeTextMaxSize = 15;
     }
 
+    // 같은 증거는 항상 같은 각도로 (-3° ~ 3°)
+    static float Tilt(string key)
+    {
+        int h = 17;
+        foreach (char c in key ?? "") h = unchecked(h * 31 + c);
+        return ((h & 0x7fffffff) % 600) / 100f - 3f;
+    }
+
+    static void AddDashedBorder(RectTransform card, Color color)
+    {
+        const int dashes = 9;
+        const float thick = 1.6f;
+        for (int i = 0; i < dashes; i++)
+        {
+            float a = (i + .2f) / dashes, b = (i + .7f) / dashes;
+            Dash(card, new Vector2(a, 1), new Vector2(b, 1), new Vector2(0, -thick), Vector2.zero, color);
+            Dash(card, new Vector2(a, 0), new Vector2(b, 0), Vector2.zero, new Vector2(0, thick), color);
+            Dash(card, new Vector2(0, a), new Vector2(0, b), Vector2.zero, new Vector2(thick, 0), color);
+            Dash(card, new Vector2(1, a), new Vector2(1, b), new Vector2(-thick, 0), Vector2.zero, color);
+        }
+    }
+
+    static void Dash(RectTransform parent, Vector2 min, Vector2 max, Vector2 offMin, Vector2 offMax, Color color)
+    {
+        var dash = DeductionSubmissionUI.Rect("Dash", parent, min.x, min.y, max.x, max.y);
+        dash.offsetMin = offMin;
+        dash.offsetMax = offMax;
+        var image = dash.gameObject.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+    }
+
     void ShowDetailPage()
     {
+        if (counter) counter.gameObject.SetActive(false);
         spread.SetActive(false);
         scroll.gameObject.SetActive(true);
     }
@@ -454,7 +553,11 @@ internal sealed class DetectiveNotebook : MonoBehaviour
     {
         bool laptop = device == "노트북";
         if (laptop && !MailApp.WifiConnected)
-            AddLabel(rows, "와이파이 연결이 필요할 것 같다.", 18);
+        {
+            // '노트북' 이름 바로 아래 가운데, 조금 작게
+            var hint = AddLabel(rows, "와이파이 연결이 필요할 것 같다.", 15);
+            hint.alignment = TextAnchor.MiddleCenter;
+        }
         cases.TryGetValue(gameObject.scene.path, out var entries);
         var notes = laptop ? LaptopNotes : PhoneNotes;
         for (int i = 0; i < notes.Length; i++)
@@ -489,24 +592,13 @@ internal sealed class DetectiveNotebook : MonoBehaviour
     static void SetNotebookPhoto(RawImage image, Texture texture)
     {
         bool phone = texture.name is "NotebookBenchPhone" or "NotebookSofaPhone";
-        if (!phone)
+        if (phone)
         {
-            image.texture = texture;
-            return;
+            // 휴대폰 사진은 파일 자체에 부드러운 둥근 모서리(투명)가 들어 있어 마스크 없이 그대로 쓴다.
+            // 마스크는 가장자리를 계단처럼 깨지게 만들어서 쓰지 않는다. 조금 작게 그려 더 또렷하게.
+            image.rectTransform.localScale = Vector3.one * .9f;
         }
-
-        var mask = Resources.Load<Texture2D>("OpeningCaseImages/NotebookPhoneMask");
-        if (!mask)
-        {
-            image.texture = texture;
-            return;
-        }
-        image.texture = mask;
-        image.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-        var photo = DeductionSubmissionUI.Rect("Clipped device photo", image.rectTransform, 0, 0, 1, 1)
-            .gameObject.AddComponent<RawImage>();
-        photo.texture = texture;
-        photo.raycastTarget = false;
+        image.texture = texture;
     }
 
     void ShowEvidence(Evidence evidence)
@@ -615,6 +707,9 @@ internal sealed class DetectiveNotebook : MonoBehaviour
         heading.resizeTextForBestFit = true;
         heading.resizeTextMinSize = 14;
         heading.resizeTextMaxSize = 26;
+        counter = AddLabel(DeductionSubmissionUI.Rect("Collected count", panel, .535f, .845f, .80f, .935f), "", 19);
+        counter.fontStyle = FontStyle.Bold;
+        counter.color = new Color32(140, 92, 52, 255);
         var backRect = DeductionSubmissionUI.Box("Back", panel, .72f, .84f, .825f, .94f, new Color32(221, 192, 153, 255));
         back = backRect.gameObject;
         var backButton = back.AddComponent<Button>();
