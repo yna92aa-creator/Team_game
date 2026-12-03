@@ -87,9 +87,16 @@ public class FirstPersonDetective : MonoBehaviour
         if (!scene.isLoaded || scene.path != RadioScenePath)
             return;
 
+        bool hasPlayer = false;
         foreach (GameObject root in scene.GetRootGameObjects())
-            if (root.GetComponentInChildren<FirstPersonDetective>(true) != null)
-                return;
+        {
+            hasPlayer |= root.GetComponentInChildren<FirstPersonDetective>(true) != null;
+            foreach (Transform part in root.GetComponentsInChildren<Transform>(true))
+                if (part.name is "뒷벽 걸레받이" or "왼쪽 걸레받이")
+                    part.gameObject.SetActive(false);
+        }
+        if (hasPlayer)
+            return;
 
         var player = new GameObject("Detective (Player)");
         SceneManager.MoveGameObjectToScene(player, scene);
