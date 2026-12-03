@@ -344,4 +344,23 @@ export function startRadioGradingServer({
     }).listen(port, host);
 }
 
-if (import.meta.main) startRadioGradingServer();
+async function logOutboundRegion() {
+    try {
+        const response = await fetch('https://ipinfo.io/json', {
+            signal: AbortSignal.timeout(5000),
+        });
+        if (!response.ok) {
+            console.warn(JSON.stringify({ event: 'outbound_region_lookup_failed', status: response.status }));
+            return;
+        }
+        const { country, region } = await response.json();
+        console.info(JSON.stringify({ event: 'outbound_region', country, region }));
+    } catch {
+        console.warn(JSON.stringify({ event: 'outbound_region_lookup_failed' }));
+    }
+}
+
+if (import.meta.main) {
+    startRadioGradingServer();
+    if (process.env.LOG_OUTBOUND_REGION === '1') void logOutboundRegion();
+}
