@@ -59,6 +59,16 @@ class GradingError extends Error {
     }
 }
 
+function describeGeminiPrecondition(message) {
+    if (typeof message !== 'string') return 'message_unavailable';
+
+    if (/free tier is not available in your country/i.test(message)) return 'free_tier_region_unavailable';
+    if (/location is not supported|unsupported (?:country|region|location)/i.test(message)) return 'location_unsupported';
+    if (/billing|payment|paid (?:tier|plan)|prepay/i.test(message)) return 'billing_required_or_unavailable';
+    if (/verification|verify/i.test(message)) return 'verification_required';
+    return 'unclassified';
+}
+
 async function requestGemini(prompt, input, responseSchema, { apiKey, model, fetchGemini, signal }) {
     const response = await fetchGemini(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -85,6 +95,8 @@ async function requestGemini(prompt, input, responseSchema, { apiKey, model, fet
                 ? upstreamCode : undefined,
             upstreamReason: typeof upstreamReason === 'string' && /^[A-Z_][A-Z_0-9]{0,79}$/.test(upstreamReason)
                 ? upstreamReason : undefined,
+            upstreamPrecondition: upstreamCode === 'FAILED_PRECONDITION'
+                ? describeGeminiPrecondition(error?.message) : undefined,
         }));
         throw new GradingError(response.status === 429 ? 429 : response.status === 504 ? 504 : 503);
     }
