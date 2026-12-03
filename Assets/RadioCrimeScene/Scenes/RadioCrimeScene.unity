@@ -835,6 +835,18 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: 0.000000059604638
       objectReference: {fileID: 0}
+    - target: {fileID: 2891309963686886408, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.0034499955
+      objectReference: {fileID: 0}
+    - target: {fileID: 2891309963686886408, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.0009999978
+      objectReference: {fileID: 0}
+    - target: {fileID: 2891309963686886408, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.010399994
+      objectReference: {fileID: 0}
     - target: {fileID: 3636402231331676512, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
       propertyPath: m_Intensity
       value: 12
@@ -850,6 +862,30 @@ PrefabInstance:
     - target: {fileID: 5280967168410635961, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
       propertyPath: m_Intensity
       value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7028267505203766822, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.0034499955
+      objectReference: {fileID: 0}
+    - target: {fileID: 7028267505203766822, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.00064999936
+      objectReference: {fileID: 0}
+    - target: {fileID: 7028267505203766822, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.010199995
+      objectReference: {fileID: 0}
+    - target: {fileID: 7233059794968468639, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.0028499817
+      objectReference: {fileID: 0}
+    - target: {fileID: 7233059794968468639, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.0014000069
+      objectReference: {fileID: 0}
+    - target: {fileID: 7233059794968468639, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.010399994
       objectReference: {fileID: 0}
     - target: {fileID: 8138317071170472964, guid: 8ee6489f6bb133b42a17df4b21298daa, type: 3}
       propertyPath: m_Intensity

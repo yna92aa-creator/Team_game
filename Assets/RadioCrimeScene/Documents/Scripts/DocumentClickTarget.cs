@@ -81,7 +81,7 @@ public class DocumentClickTarget : MonoBehaviour
                     var target = t.GetComponent<DocumentClickTarget>();
                     if (target == null) target = t.gameObject.AddComponent<DocumentClickTarget>();
                     target.docId = docId;
-                    target.OpenOnPlayerContact = objectName == "trash";
+                    target.OpenOnPlayerContact = false;   // 휴지통에 부딪히기만 해도 영수증이 뜨던 것 끔 (눌러야 열림)
                     if (docId == DocumentViewer.WritersWhiteboard && !t.TryGetComponent<WritersWhiteboardProps>(out _))
                         t.gameObject.AddComponent<WritersWhiteboardProps>();
                     if (docId == DocumentViewer.StudioBrokenUSB)
