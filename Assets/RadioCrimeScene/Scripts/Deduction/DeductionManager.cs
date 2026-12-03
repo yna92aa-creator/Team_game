@@ -19,7 +19,7 @@ public sealed class DeductionManager : MonoBehaviour
     [SerializeField] int mockScore;
     [SerializeField] MockCriterionScore[] mockOverrides;
     [SerializeField] string endpoint = "http://127.0.0.1:8766/grade";
-    [SerializeField] string quizEndpoint = "https://detective-game-ppaq.onrender.com/grade";
+    [SerializeField] string quizEndpoint = "https://detective-game-llqs.onrender.com/grade";
     [SerializeField, Min(1)] int quizTimeoutSeconds = 120;
     [SerializeField, Min(1)] int timeoutSeconds = 45;
 
