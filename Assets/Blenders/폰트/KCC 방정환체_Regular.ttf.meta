@@ -1,5 +1,9 @@
 fileFormatVersion: 2
+<<<<<<< Updated upstream
 guid: c80bbe421402aeb499170c619a26aea6
+=======
+guid: 3b92047c55992dc4e856ecd44df26536
+>>>>>>> Stashed changes
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
