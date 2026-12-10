@@ -54,11 +54,7 @@ Shader "UI/DiaryPen"
             fixed4 frag(Varyings input) : SV_Target
             {
                 fixed4 paper = tex2D(_MainTex, input.uv);
-<<<<<<< Updated upstream
-                // Coordinates follow the 1424-wide illustration (original 1364 art moved 60 px right); was the original 1364 × 968 illustration from its top left.
-=======
                 // Coordinates follow the 1424 × 968 illustration from its top left (the original 1364-wide art moved 60 px right).
->>>>>>> Stashed changes
                 float2 pixel = float2(input.uv.x, 1 - input.uv.y) * float2(1424, 968);
                 float3 blue = GammaToLinearSpace(float3(0.15, 0.32, 0.62));
                 float3 darkInk = GammaToLinearSpace(float3(0.14, 0.16, 0.25));
